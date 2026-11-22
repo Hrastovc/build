@@ -11,7 +11,7 @@ diff --git a/drivers/gpu/drm/rockchip/dw-dp.c b/drivers/gpu/drm/rockchip/dw-dp.c
 index 111111111111..222222222222 100644
 --- a/drivers/gpu/drm/rockchip/dw-dp.c
 +++ b/drivers/gpu/drm/rockchip/dw-dp.c
-@@ -1151,11 +1151,11 @@ static bool dw_dp_bandwidth_ok(struct dw_dp *dp,
+@@ -1187,11 +1187,11 @@ static bool dw_dp_bandwidth_ok(struct dw_dp *dp,
  {
  	u32 max_bw, req_bw;
  
@@ -27,7 +27,7 @@ index 111111111111..222222222222 100644
  
  	req_bw = mode->clock * bpp / 8;
  	max_bw = lanes * rate;
-@@ -2459,7 +2459,10 @@ static int dw_dp_link_downgrade(struct dw_dp *dp)
+@@ -2511,7 +2511,10 @@ static int dw_dp_link_downgrade(struct dw_dp *dp)
  		break;
  	}
  
@@ -39,7 +39,7 @@ index 111111111111..222222222222 100644
  				link->rate))
  		return -E2BIG;
  
-@@ -4258,11 +4261,11 @@ static void dw_dp_limit_max_link_rate(struct dw_dp *dp)
+@@ -4310,11 +4313,11 @@ static void dw_dp_limit_max_link_rate(struct dw_dp *dp)
  	struct dw_dp_link *link = &dp->link;
  	struct dw_dp_video *video = &dp->video;
  
@@ -53,7 +53,7 @@ index 111111111111..222222222222 100644
  	if (dp->pixel_mode != DPTX_MP_DUAL_PIXEL)
  		return;
  
-@@ -4562,10 +4565,11 @@ static int dw_dp_mst_encoder_atomic_check(struct drm_encoder *encoder,
+@@ -4614,10 +4617,11 @@ static int dw_dp_mst_encoder_atomic_check(struct drm_encoder *encoder,
  	s->tv_state = &conn_state->tv;
  	s->color_encoding = DRM_COLOR_YCBCR_BT709;
  

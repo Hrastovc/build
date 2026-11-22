@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hrastovc <hrastovc@gmail.com>
+Date: Sat, 21 Nov 2026 20:41:04 +0100
 Subject: [PATCH] phy: rockchip: allow clock changes after HDMI powers off
 
 Restore DP pixel clocks after HDMI use.

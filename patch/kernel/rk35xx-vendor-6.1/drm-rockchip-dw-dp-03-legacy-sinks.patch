@@ -11,7 +11,7 @@ diff --git a/drivers/gpu/drm/rockchip/dw-dp.c b/drivers/gpu/drm/rockchip/dw-dp.c
 index 111111111111..222222222222 100644
 --- a/drivers/gpu/drm/rockchip/dw-dp.c
 +++ b/drivers/gpu/drm/rockchip/dw-dp.c
-@@ -4021,12 +4021,20 @@ static int dw_dp_mst_connector_detect(struct drm_connector *connector,
+@@ -4073,12 +4073,20 @@ static int dw_dp_mst_connector_detect(struct drm_connector *connector,
  	if (drm_connector_is_unregistered(connector))
  		return connector_status_disconnected;
  

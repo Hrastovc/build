@@ -19,7 +19,7 @@ index 111111111111..222222222222 100644
  #include <linux/bitfield.h>
  #include <linux/clk.h>
  #include <linux/component.h>
-@@ -466,12 +467,18 @@ struct dw_dp {
+@@ -502,12 +503,18 @@ struct dw_dp {
  	struct clk *hclk;
  	struct clk *hdcp_clk;
  	struct reset_control *rstc;
@@ -39,7 +39,7 @@ index 111111111111..222222222222 100644
  	struct gpio_desc *hpd_gpio;
  	bool force_hpd;
  	bool usbdp_hpd;
-@@ -2358,8 +2365,11 @@ static int dw_dp_link_clock_recovery(struct dw_dp *dp)
+@@ -2410,8 +2417,11 @@ static int dw_dp_link_clock_recovery(struct dw_dp *dp)
  
  		ret = drm_dp_dpcd_read_link_status(&dp->aux, status);
  		if (ret < 0) {
@@ -53,7 +53,7 @@ index 111111111111..222222222222 100644
  		}
  
  		if (drm_dp_clock_recovery_ok(status, link->lanes)) {
-@@ -3255,6 +3265,22 @@ static void dw_dp_aux_init(struct dw_dp *dp)
+@@ -3307,6 +3317,22 @@ static void dw_dp_aux_init(struct dw_dp *dp)
  			   AUX_REPLY_EVENT_EN, 0);
  }
  
@@ -76,7 +76,7 @@ index 111111111111..222222222222 100644
  static void dw_dp_init(struct dw_dp *dp)
  {
  	regmap_update_bits(dp->regmap, DPTX_CCTL, DEFAULT_FAST_LINK_TRAIN_EN,
-@@ -3938,7 +3964,7 @@ static void dw_dp_mst_assigned_encoder(struct dw_dp *dp, struct drm_atomic_state
+@@ -3990,7 +4016,7 @@ static void dw_dp_mst_assigned_encoder(struct dw_dp *dp, struct drm_atomic_state
  			encoder_mask |= drm_encoder_mask(connector->state->best_encoder);
  	}
  
@@ -85,7 +85,7 @@ index 111111111111..222222222222 100644
  
  	/* assigned encoder for attached connector */
  	list_for_each_entry(mst_conn, &dp->mst_conn_list, head) {
-@@ -4287,17 +4313,48 @@ static void dw_dp_mst_encoder_atomic_enable(struct drm_encoder *encoder,
+@@ -4339,17 +4365,48 @@ static void dw_dp_mst_encoder_atomic_enable(struct drm_encoder *encoder,
  		if (ret < 0)
  			dev_err(dp->dev, "link power up failed: %d\n", ret);
  
@@ -140,7 +140,7 @@ index 111111111111..222222222222 100644
  
  	payload = drm_atomic_get_mst_payload_state(mst_state, mst_conn->port);
  	ret = drm_dp_add_payload_part1(&dp->mst_mgr, mst_state, payload);
-@@ -4315,12 +4372,29 @@ static void dw_dp_mst_encoder_atomic_enable(struct drm_encoder *encoder,
+@@ -4367,12 +4424,29 @@ static void dw_dp_mst_encoder_atomic_enable(struct drm_encoder *encoder,
  	if (ret < 0)
  		dev_err(dp->dev, "failed to check act status:%d\n", ret);
  
@@ -171,7 +171,7 @@ index 111111111111..222222222222 100644
  	extcon_set_state_sync(mst_enc->audio->extcon, EXTCON_DISP_DP, true);
  	dw_dp_audio_handle_plugged_change(mst_enc->audio, true);
  }
-@@ -4400,8 +4474,13 @@ static void dw_dp_mst_encoder_atomic_disable(struct drm_encoder *encoder,
+@@ -4452,8 +4526,13 @@ static void dw_dp_mst_encoder_atomic_disable(struct drm_encoder *encoder,
  	dw_dp_video_disable(dp, mst_enc->stream_id);
  	dw_dp_sdp_disable(dp, mst_enc->stream_id);
  	if (!dp->active_mst_links) {
@@ -187,7 +187,7 @@ index 111111111111..222222222222 100644
  	}
  
  	extcon_set_state_sync(mst_enc->audio->extcon, EXTCON_DISP_DP, false);
-@@ -4586,8 +4665,55 @@ dw_dp_add_mst_connector(struct drm_dp_mst_topology_mgr *mgr, struct drm_dp_mst_p
+@@ -4638,8 +4717,55 @@ dw_dp_add_mst_connector(struct drm_dp_mst_topology_mgr *mgr, struct drm_dp_mst_p
  	return NULL;
  }
  
@@ -243,7 +243,7 @@ index 111111111111..222222222222 100644
  };
  
  static bool
-@@ -5016,37 +5142,192 @@ static void dw_dp_bridge_atomic_disable(struct drm_bridge *bridge,
+@@ -5068,37 +5194,192 @@ static void dw_dp_bridge_atomic_disable(struct drm_bridge *bridge,
  	dw_dp_audio_handle_plugged_change(dp->audio, false);
  }
  
@@ -442,7 +442,7 @@ index 111111111111..222222222222 100644
  static enum drm_connector_status dw_dp_bridge_detect(struct drm_bridge *bridge)
  {
  	struct dw_dp *dp = bridge_to_dp(bridge);
-@@ -5080,25 +5361,31 @@ static enum drm_connector_status dw_dp_bridge_detect(struct drm_bridge *bridge)
+@@ -5132,25 +5413,31 @@ static enum drm_connector_status dw_dp_bridge_detect(struct drm_bridge *bridge)
  	if (status == connector_status_disconnected) {
  		kfree(dp->cached_edid);
  		dp->cached_edid = NULL;
@@ -488,7 +488,7 @@ index 111111111111..222222222222 100644
  		}
  	}
  
-@@ -5589,7 +5876,14 @@ static bool dw_dp_hpd_short_pulse(struct dw_dp *dp)
+@@ -5641,7 +5928,14 @@ static bool dw_dp_hpd_short_pulse(struct dw_dp *dp)
  static bool
  dw_dp_get_sink_irq_esi(struct dw_dp *dp, u8 *esi)
  {
@@ -504,7 +504,7 @@ index 111111111111..222222222222 100644
  }
  
  static bool dw_dp_ack_sink_irq_esi(struct dw_dp *dp, u8 esi[4])
-@@ -5608,13 +5902,18 @@ static bool dw_dp_check_mst_status(struct dw_dp *dp)
+@@ -5660,13 +5954,18 @@ static bool dw_dp_check_mst_status(struct dw_dp *dp)
  {
  	bool link_ok = true;
  	bool handled = false;
@@ -525,7 +525,7 @@ index 111111111111..222222222222 100644
  			link_ok = false;
  			break;
  		}
-@@ -5625,12 +5924,12 @@ static bool dw_dp_check_mst_status(struct dw_dp *dp)
+@@ -5677,12 +5976,12 @@ static bool dw_dp_check_mst_status(struct dw_dp *dp)
  			break;
  
  		if (!dw_dp_ack_sink_irq_esi(dp, ack))
@@ -540,7 +540,7 @@ index 111111111111..222222222222 100644
  	return link_ok;
  }
  
-@@ -5653,6 +5952,16 @@ static void dw_dp_hpd_work(struct work_struct *work)
+@@ -5705,6 +6004,16 @@ static void dw_dp_hpd_work(struct work_struct *work)
  			phy_power_off(dp->phy);
  			return;
  		}
@@ -557,7 +557,7 @@ index 111111111111..222222222222 100644
  
  		if (dw_dp_hpd_short_pulse(dp)) {
  			phy_power_off(dp->phy);
-@@ -6453,9 +6762,14 @@ static int dw_dp_probe(struct platform_device *pdev)
+@@ -6505,9 +6814,14 @@ static int dw_dp_probe(struct platform_device *pdev)
  	}
  
  	mutex_init(&dp->irq_lock);
@@ -573,7 +573,7 @@ index 111111111111..222222222222 100644
  	init_completion(&dp->hdcp_complete);
  
  	base = devm_platform_ioremap_resource(pdev, 0);
-@@ -6603,6 +6917,7 @@ static int dw_dp_remove(struct platform_device *pdev)
+@@ -6655,6 +6969,7 @@ static int dw_dp_remove(struct platform_device *pdev)
  
  	component_del(dp->dev, &dw_dp_component_ops);
  	cancel_work_sync(&dp->hpd_work);

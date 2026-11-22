@@ -27,7 +27,7 @@ index 111111111111..222222222222 100644
  #define AUX_BYTES_READ				GENMASK(23, 19)
  #define AUX_STATUS				GENMASK(7, 4)
  #define DPTX_AUX_DATA0				0x0b08
-@@ -3248,9 +3250,9 @@ static void dw_dp_hpd_init(struct dw_dp *dp)
+@@ -3300,9 +3302,9 @@ static void dw_dp_hpd_init(struct dw_dp *dp)
  
  static void dw_dp_aux_init(struct dw_dp *dp)
  {
@@ -39,7 +39,7 @@ index 111111111111..222222222222 100644
  }
  
  static void dw_dp_init(struct dw_dp *dp)
-@@ -3492,6 +3494,11 @@ static int dw_dp_aux_read_data(struct dw_dp *dp, u8 *buffer, size_t size)
+@@ -3544,6 +3546,11 @@ static int dw_dp_aux_read_data(struct dw_dp *dp, u8 *buffer, size_t size)
  
  static void dw_dp_aux_reset(struct dw_dp *dp)
  {
@@ -51,7 +51,7 @@ index 111111111111..222222222222 100644
  	regmap_update_bits(dp->regmap, DPTX_SOFT_RESET_CTRL, AUX_RESET,
  			   FIELD_PREP(AUX_RESET, 1));
  	udelay(10);
-@@ -3503,8 +3510,7 @@ static ssize_t dw_dp_aux_transfer(struct drm_dp_aux *aux,
+@@ -3555,8 +3562,7 @@ static ssize_t dw_dp_aux_transfer(struct drm_dp_aux *aux,
  				  struct drm_dp_aux_msg *msg)
  {
  	struct dw_dp *dp = container_of(aux, struct dw_dp, aux);
@@ -61,7 +61,7 @@ index 111111111111..222222222222 100644
  	ssize_t ret = 0;
  	int retry;
  
-@@ -3536,56 +3542,86 @@ static ssize_t dw_dp_aux_transfer(struct drm_dp_aux *aux,
+@@ -3588,56 +3594,86 @@ static ssize_t dw_dp_aux_transfer(struct drm_dp_aux *aux,
  		value = FIELD_PREP(I2C_ADDR_ONLY, 1);
  	value |= FIELD_PREP(AUX_CMD_TYPE, msg->request);
  	value |= FIELD_PREP(AUX_ADDR, msg->address);
@@ -168,7 +168,7 @@ index 111111111111..222222222222 100644
  				ret = -EBUSY;
  				goto out;
  			}
-@@ -5683,12 +5719,6 @@ static irqreturn_t dw_dp_irq_handler(int irq, void *data)
+@@ -5735,12 +5771,6 @@ static irqreturn_t dw_dp_irq_handler(int irq, void *data)
  	if (value & HPD_EVENT)
  		dw_dp_handle_hpd_event(dp);
  
