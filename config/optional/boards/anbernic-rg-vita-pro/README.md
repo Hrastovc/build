@@ -7,7 +7,9 @@ Vendor-specific services and touch workarounds stay out of edge BSP packages.
 Build a generic GNOME image:
 
 ```sh
-./compile.sh build BOARD=anbernic-rg-vita-pro BRANCH=vendor \
+mkdir -p output/vita-image-inputs
+./compile.sh build USERPATCHES_PATH="$PWD/output/vita-image-inputs" \
+  BOARD=anbernic-rg-vita-pro BRANCH=vendor \
   RELEASE=trixie BUILD_DESKTOP=yes DESKTOP_ENVIRONMENT=gnome DESKTOP_TIER=minimal \
   BUILD_MINIMAL=no KERNEL_CONFIGURE=no
 ```
@@ -17,6 +19,8 @@ The development module deployment workflow is not part of the release image.
 
 The first-boot setup uses landscape orientation with matching touch coordinates.
 The desktop retains its normal touch mapping.
+One image supports manual monitor configuration. Separate personal image builds are not required.
+Keep the image inputs empty to exclude local profiles and saved layouts.
 
 ## Storage
 
@@ -31,6 +35,24 @@ Three external monitors require the internal screen off.
 Two external monitors can run with the internal screen active.
 
 Generic images leave monitor configuration to the compositor.
+Open GNOME Settings → Displays to select each monitor's resolution, refresh rate, scale, and position.
+Click Apply, then Keep Changes. GNOME saves accepted layouts in `~/.config/monitors.xml`.
+Keep `DISABLE=1` to let GNOME restore layouts without the optional dock helper.
+User settings in `~/.config/vita-dock-displays.conf` override system settings.
+
+The kernel preserves the Dell P2213's original modes and adds 1680x1050 at 60.004 Hz.
+GNOME labels the added mode 60.00 Hz. Its pixel clock is 125 MHz.
+The original 146.25 MHz timing remains available as 59.95 Hz.
+The model-specific quirk requires no captured EDID, monitor serial, or profile service.
+Other monitors retain their reported modes.
+
+Refresh choices depend on monitor capabilities. Arbitrary refresh values are not available through GNOME Settings.
+The P2213 advertises 56–75 Hz. P2720D advertises 49–75 Hz.
+A 30 Hz progressive mode lies outside these ranges.
+Reduce resolution when the available refresh modes cannot fit the link budget.
+
+## Optional dock automation
+
 Optional automation requires GNOME Wayland, `gdctl`, and `python3-gi`.
 The GNOME image includes these dependencies.
 Other desktops keep their normal display configuration.
@@ -44,7 +66,6 @@ MODE=auto
 
 The helper verifies the complete layout before changing displays.
 An unavailable mode or insufficient bandwidth preserves the current layout.
-User settings in `~/.config/vita-dock-displays.conf` override system settings.
 Read logs from `$XDG_RUNTIME_DIR/vita-dock-displays.log`.
 
 ## HP G5 triple preset
@@ -64,6 +85,8 @@ Two HBR3 lanes provide 63 slots without DSC.
 The preset uses 59 slots at RGB, 8 bits per channel.
 Both P2213 monitors require custom blanking.
 Their original 146.25 MHz timings exceed the link capacity with all three displays active.
+Manual GNOME configuration can select the kernel's 60.00 Hz mode instead of installing this older preset.
+Both P2213 streams then use 125 MHz and retain the same 15-slot allocation.
 
 List connected monitors:
 
