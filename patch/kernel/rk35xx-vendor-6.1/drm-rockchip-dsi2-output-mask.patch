@@ -1,0 +1,20 @@
+From: hrastovc <hrastovc@gmail.com>
+Date: Sun, 22 Nov 2026 18:00:30 +0100
+Subject: drm/rockchip: clear disabled DSI routes on active CRTCs
+
+Keep the DSI route disabled when DisplayPort reuses an active CRTC.
+
+---
+diff --git a/drivers/gpu/drm/rockchip/dw-mipi-dsi2-rockchip.c b/drivers/gpu/drm/rockchip/dw-mipi-dsi2-rockchip.c
+--- a/drivers/gpu/drm/rockchip/dw-mipi-dsi2-rockchip.c
++++ b/drivers/gpu/drm/rockchip/dw-mipi-dsi2-rockchip.c
+@@ -560,7 +560,8 @@
+ 	if (dsi2->slave)
+ 		dsi2->slave->enabled = false;
+ 
+-	if (!encoder->crtc->state->active_changed)
++	if (!encoder->crtc->state->active_changed &&
++	    (encoder->crtc->state->encoder_mask & drm_encoder_mask(encoder)))
+ 		return;
+ 
+ 	if (dsi2->slave)
