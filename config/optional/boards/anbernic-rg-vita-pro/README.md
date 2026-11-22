@@ -37,6 +37,9 @@ Two external monitors can run with the internal screen active.
 Generic images leave monitor configuration to the compositor.
 Open GNOME Settings → Displays to select each monitor's resolution, refresh rate, scale, and position.
 Click Apply, then Keep Changes. GNOME saves accepted layouts in `~/.config/monitors.xml`.
+Manual GNOME tests preserve modes, positions, rotation, scale, and the primary display.
+HP G5 tests cover reconnection, connector reversal, and sign-out followed by sign-in.
+Saved layouts also return after a battery boot and dock reconnection.
 Select the resolution and refresh rate before enabling an additional monitor.
 For HP G5 triple display, select 60.00 Hz on both P2213 monitors and disable the built-in display.
 Keep `DISABLE=1` to let GNOME restore layouts without the optional dock helper.
