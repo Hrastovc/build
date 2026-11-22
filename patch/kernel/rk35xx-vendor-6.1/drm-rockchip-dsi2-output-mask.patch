@@ -1,3 +1,4 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hrastovc <hrastovc@gmail.com>
 Date: Sun, 22 Nov 2026 18:00:30 +0100
 Subject: drm/rockchip: clear disabled DSI routes on active CRTCs

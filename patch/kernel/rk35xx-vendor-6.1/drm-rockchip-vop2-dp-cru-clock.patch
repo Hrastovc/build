@@ -1,3 +1,4 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hrastovc <hrastovc@gmail.com>
 Date: Sun, 22 Nov 2026 17:39:50 +0100
 Subject: drm/rockchip: use exact CRU clocks for RK3576 DP
@@ -5,6 +6,7 @@ Subject: drm/rockchip: use exact CRU clocks for RK3576 DP
 Keep native MST clocks accurate when the monitor order changes.
 
 ---
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
 --- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
 +++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
 @@ -6572,6 +6572,15 @@
