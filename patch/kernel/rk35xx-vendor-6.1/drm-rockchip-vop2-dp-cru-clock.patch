@@ -1,0 +1,25 @@
+From: hrastovc <hrastovc@gmail.com>
+Date: Sun, 22 Nov 2026 17:39:50 +0100
+Subject: drm/rockchip: use exact CRU clocks for RK3576 DP
+
+Keep native MST clocks accurate when the monitor order changes.
+
+---
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -6572,6 +6572,15 @@
+ 
+ 			if (!vop2->extend_phy_pll_shared_mode)
+ 				return 0;
++
++			/* Reserve the HDMI PHY PLL for clocks that need it. */
++			if (vop2->version == VOP_VERSION_RK3576 &&
++			    clk_round_rate(vp->dclk_parent,
++					   adjusted_mode->crtc_clock * 1000UL) ==
++			    adjusted_mode->crtc_clock * 1000UL) {
++				vop2_clk_set_parent(vp->dclk, vp->dclk_parent);
++				return 0;
++			}
+ 
+ 			hw = __clk_get_hw(vp->dclk_parent);
+ 			if (!hw)
