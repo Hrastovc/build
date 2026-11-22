@@ -37,6 +37,8 @@ Two external monitors can run with the internal screen active.
 Generic images leave monitor configuration to the compositor.
 Open GNOME Settings → Displays to select each monitor's resolution, refresh rate, scale, and position.
 Click Apply, then Keep Changes. GNOME saves accepted layouts in `~/.config/monitors.xml`.
+Select the resolution and refresh rate before enabling an additional monitor.
+For HP G5 triple display, select 60.00 Hz on both P2213 monitors and disable the built-in display.
 Keep `DISABLE=1` to let GNOME restore layouts without the optional dock helper.
 User settings in `~/.config/vita-dock-displays.conf` override system settings.
 
@@ -64,8 +66,9 @@ DISABLE=0
 MODE=auto
 ```
 
-The helper verifies the complete layout before changing displays.
-An unavailable mode or insufficient bandwidth preserves the current layout.
+The helper verifies logical monitor assignments before changing displays.
+GNOME's verification API does not test the kernel's bandwidth allocation.
+Use tested timings within the negotiated link budget.
 Read logs from `$XDG_RUNTIME_DIR/vita-dock-displays.log`.
 
 ## HP G5 triple preset
