@@ -1169,6 +1169,7 @@
 };
 
 &vop {
+	disable-win-move;
 	rockchip,extend-phy-pll-shared-mode;
 	status = "okay";
 };
