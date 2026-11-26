@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Thu, 26 Nov 2026 22:51:20 +0100
+Subject: [PATCH] dt-bindings: input: rmi4: describe shared panel power
+
+Describe the panel and dedicated touch reset connections.
+
+Signed-off-by: hrastovc <hrastovc@gmail.com>
+---
+diff --git a/Documentation/devicetree/bindings/input/rmi4/rmi_i2c.txt b/Documentation/devicetree/bindings/input/rmi4/rmi_i2c.txt
+--- a/Documentation/devicetree/bindings/input/rmi4/rmi_i2c.txt
++++ b/Documentation/devicetree/bindings/input/rmi4/rmi_i2c.txt
+@@ -15,6 +15,8 @@
+ 		have a size property.
+ 
+ Optional Properties:
++- panel: Panel phandle for shared display and touch power sequencing.
++- reset-gpios: Dedicated touch reset GPIO.
+ - interrupts: interrupt which the rmi device is connected to.
+ See Documentation/devicetree/bindings/interrupt-controller/interrupts.txt
+ 
