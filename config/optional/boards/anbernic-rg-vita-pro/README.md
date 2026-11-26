@@ -144,14 +144,26 @@ Direct HDMI passes P2213 at 1680x1050 through HDMI-to-DVI.
 The first HDMI connection can miss EDID and use a 1080p fallback. Reconnection restores native P2213 detection.
 The tested USB-C-to-HDMI cable with HDMI-to-DVI and DVI cabling produces no picture on P2213.
 
-Fairikabe passes two native modes over four HBR3 lanes in one connector orientation.
+Fairikabe passes two native modes over four HBR3 lanes in reverse orientation.
 Fairikabe can omit P2720D's native timing when another DVI sink connects.
-Capture a verified native EDID through a direct connection before using a restoration profile.
+The kernel exposes P2720D's 2560x1440 mode on MST connectors without an EDID profile.
+The kernel preserves the hub's preferred mode.
+
+GNOME can retain a video port that cannot drive 1440p.
+Release the old assignments before selecting native modes:
+
+1. Disable both external displays. Apply the internal layout.
+2. Enable P2720D at 2560x1440, 59.95 Hz. Disable the built-in display and apply.
+3. Enable P2213 at 1680x1050, 60.00 Hz. Apply and keep the layout.
+
+Save the preferred arrangement in GNOME Display Settings.
+
+For other missing timings, capture a verified EDID through a direct connection before creating a restoration profile.
 Use `vita-dock-profile INPUT OUTPUT.bin` to save that verified EDID.
 Ordinary `.bin` profiles apply only when the preferred resolution is absent.
 Custom `.force.bin` profiles also replace matching EDIDs that contain the same resolution.
 
-Fairikabe's opposite orientation remains unreliable.
+Fairikabe's normal orientation times out on the first AUX read before link training.
 The second Fairikabe DP-to-HDMI MST hub remains unsupported in the tested cascade.
 DSI shutdown can log command timeouts. The tested dock removal restores the internal screen.
 

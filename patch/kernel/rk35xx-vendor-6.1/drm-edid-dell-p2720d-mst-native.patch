@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Thu, 26 Nov 2026 23:15:00 +0100
+Subject: [PATCH] drm/edid: restore the P2720D native mode behind MST hubs
+
+Expose 2560x1440 at 59.95 Hz when an MST hub omits this timing.
+Preserve the EDID and its preferred timing.
+
+Signed-off-by: hrastovc <hrastovc@gmail.com>
+---
+diff --git a/drivers/gpu/drm/drm_edid.c b/drivers/gpu/drm/drm_edid.c
+--- a/drivers/gpu/drm/drm_edid.c
++++ b/drivers/gpu/drm/drm_edid.c
+@@ -91,6 +91,8 @@
+ #define EDID_QUIRK_CAP_DSC_15BPP		(1 << 13)
+ /* Add a low-bandwidth native mode for Dell P2213 monitors. */
+ #define EDID_QUIRK_P2213_REDUCED_BLANKING	BIT(14)
++/* Restore the Dell P2720D native mode omitted by some MST hubs. */
++#define EDID_QUIRK_P2720D_NATIVE			BIT(15)
+ 
+ #define MICROSOFT_IEEE_OUI	0xca125c
+ 
+@@ -120,6 +122,7 @@
+ } edid_quirk_list[] = {
+ 	/* Dell P2213: preserve EDID modes and add 60 Hz with reduced blanking. */
+ 	EDID_QUIRK('D', 'E', 'L', 0xf042, EDID_QUIRK_P2213_REDUCED_BLANKING),
++	EDID_QUIRK('D', 'E', 'L', 0xd100, EDID_QUIRK_P2720D_NATIVE),
+ 
+ 	/* Acer AL1706 */
+ 	EDID_QUIRK('A', 'C', 'R', 44358, EDID_QUIRK_PREFER_LARGE_60),
+@@ -6373,12 +6376,33 @@
+ 			 1050, 1053, 1059, 1085, 0,
+ 			 DRM_MODE_FLAG_PHSYNC | DRM_MODE_FLAG_NVSYNC)
+ 	};
++	static const struct drm_display_mode p2720d_mode = {
++		DRM_MODE("2560x1440", DRM_MODE_TYPE_DRIVER, 241500,
++			 2560, 2608, 2640, 2720, 0,
++			 1440, 1443, 1448, 1481, 0,
++			 DRM_MODE_FLAG_PHSYNC | DRM_MODE_FLAG_NVSYNC)
++	};
++	const struct drm_display_mode *quirk_mode;
+ 	struct drm_display_mode *mode;
+ 
+-	if (!(quirks & EDID_QUIRK_P2213_REDUCED_BLANKING))
++	if (quirks & EDID_QUIRK_P2213_REDUCED_BLANKING) {
++		quirk_mode = &p2213_mode;
++	} else if ((quirks & EDID_QUIRK_P2720D_NATIVE) &&
++		   connector->connector_type == DRM_MODE_CONNECTOR_DisplayPort &&
++		   connector->path_blob_ptr) {
++		quirk_mode = &p2720d_mode;
++	} else {
+ 		return 0;
+-
+-	mode = drm_mode_duplicate(connector->dev, &p2213_mode);
++	}
++
++	list_for_each_entry(mode, &connector->probed_modes, head) {
++		if (drm_mode_match(mode, quirk_mode,
++				   DRM_MODE_MATCH_TIMINGS | DRM_MODE_MATCH_CLOCK |
++				   DRM_MODE_MATCH_FLAGS))
++			return 0;
++	}
++
++	mode = drm_mode_duplicate(connector->dev, quirk_mode);
+ 	if (!mode)
+ 		return 0;
+ 
+-- 
+2.47.3
