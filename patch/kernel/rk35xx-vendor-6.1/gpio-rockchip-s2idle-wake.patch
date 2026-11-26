@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Thu, 26 Nov 2026 22:33:48 +0100
+Subject: [PATCH] gpio: rockchip: arm disabled wake interrupts for s2idle
+
+Allow the Power key to wake s2idle when the PMIC disables its interrupt.
+Restore the interrupt state before the PMIC resumes.
+
+Signed-off-by: hrastovc <hrastovc@gmail.com>
+---
+diff --git a/drivers/gpio/gpio-rockchip.c b/drivers/gpio/gpio-rockchip.c
+--- a/drivers/gpio/gpio-rockchip.c
++++ b/drivers/gpio/gpio-rockchip.c
+@@ -695,6 +695,7 @@
+ 	gc->chip_types[0].chip.irq_enable = rockchip_irq_enable;
+ 	gc->chip_types[0].chip.irq_disable = rockchip_irq_disable;
+ 	gc->chip_types[0].chip.irq_set_wake = irq_gc_set_wake;
++	gc->chip_types[0].chip.flags |= IRQCHIP_ENABLE_WAKEUP_ON_SUSPEND;
+ 	gc->chip_types[0].chip.irq_suspend = rockchip_irq_suspend;
+ 	gc->chip_types[0].chip.irq_resume = rockchip_irq_resume;
+ 	gc->chip_types[0].chip.irq_set_type = rockchip_irq_set_type;
