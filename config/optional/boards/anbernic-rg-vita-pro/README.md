@@ -71,6 +71,9 @@ MODE=auto
 
 The helper verifies logical monitor assignments before changing displays.
 GNOME's verification API does not test the kernel's bandwidth allocation.
+The kernel rejects layouts above the link budget.
+A 65-slot request leaves the tested 59-slot hardware state active.
+GNOME can report temporary success before the kernel rejects the commit.
 Use tested timings within the negotiated link budget.
 Read logs from `$XDG_RUNTIME_DIR/vita-dock-displays.log`.
 
@@ -173,10 +176,11 @@ Hardware tests cover RG Vita Pro with GNOME Wayland and the vendor 6.1.172 kerne
 | Audio | Internal left/right speakers; MD 44067 A2DP/SBC stereo at 48 kHz. |
 | Network | Wi-Fi, SSH, and Bluetooth pairing. |
 | Power | Nominal 5 Ah reporting, charging after battery boot, shutdown, and reboot. |
+| Suspend | Repeated s2idle cycles; Power wake; working touch and Wi-Fi. |
 
-Armbian disables suspend by default.
-Opt-in deep and s2idle attempts fail in the RMI4 touch driver.
-The failed attempt leaves touch disabled until reboot.
+The vendor target enables s2idle for GNOME Suspend.
+Power wakes the device with working touch and Wi-Fi.
+Firmware deep sleep remains unsupported.
 Rumble and analog Z/RZ events remain unverified.
 IMU support is not included in this vendor port.
 Other RK35xx boards have no hardware regression results.
