@@ -189,7 +189,7 @@ Hardware tests cover RG Vita Pro with GNOME Wayland and the vendor 6.1.172 kerne
 | Display and touch | First-boot setup, desktop orientation, touch, and dock removal. |
 | Controls | 17 gamepad keys, Home, stick clicks, four stick axes, and GPIO rumble. |
 | Motion | ICM42607P acceleration, angular velocity, temperature, and GNOME rotation. |
-| Audio | Internal left/right speakers; MD 44067 A2DP/SBC stereo at 48 kHz. |
+| Audio | Internal speakers, wired headphone stereo, and MD 44067 A2DP/SBC stereo at 48 kHz. |
 | Network | Wi-Fi, SSH, and Bluetooth pairing. |
 | Power | Nominal 5 Ah reporting, charging after battery boot, shutdown, and reboot. |
 | Suspend | Repeated s2idle cycles; Power wake; working touch and Wi-Fi. |
@@ -197,6 +197,7 @@ Hardware tests cover RG Vita Pro with GNOME Wayland and the vendor 6.1.172 kerne
 The vendor target enables s2idle for GNOME Suspend.
 Power wakes the device with working touch and Wi-Fi.
 Firmware deep sleep remains unsupported.
+Microphone capture remains deferred from the first release.
 Rumble uses a separate `gpio-vibrator` input device with `FF_RUMBLE` support.
 Motion uses the `icm42607p-accel` and `icm42607p-gyro` IIO devices.
 The IMU supports direct readings. Buffered capture remains unavailable.
