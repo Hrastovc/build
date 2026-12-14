@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RG Vita Pro display recovery
+Comment=Recover rejected display assignments
+Exec=/usr/bin/vita-display-recovery
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=GNOME;

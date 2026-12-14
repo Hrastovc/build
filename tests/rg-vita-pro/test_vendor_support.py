@@ -113,6 +113,8 @@ user_config__anbernic_rg_vita_pro_dock_packages
         assert setup.exists()
         assert (package / 'usr/bin/vita-firstboot-touch').exists()
         assert (package / 'etc/modprobe.d/vita-touch-defer.conf').exists()
+        assert (package / 'usr/bin/vita-display-recovery').exists()
+        assert (package / 'etc/xdg/autostart/vita-display-recovery.desktop').exists()
         assert (image / 'etc/vita-dock-displays.conf').exists() == configured
         if configured:
             assert (image / 'etc/vita-dock-edid/monitor.force.bin').read_bytes() == profile
@@ -127,6 +129,8 @@ user_config__anbernic_rg_vita_pro_dock_packages
         assert not (package / 'etc/systemd/system/gdm3.service.d/20-vita-setup-touch.conf').exists()
         assert not (package / 'etc/modprobe.d/vita-touch-defer.conf').exists()
         assert not (package / 'usr/bin/vita-dock-displays').exists()
+        assert not (package / 'usr/bin/vita-display-recovery').exists()
+        assert not (package / 'etc/xdg/autostart/vita-display-recovery.desktop').exists()
         assert not (image / 'etc/vita-dock-displays.conf').exists()
         assert 'vita-touch-defer' not in (package / 'DEBIAN/conffiles').read_text()
         assert not (image / 'packages.txt').exists()

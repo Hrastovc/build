@@ -1,0 +1,246 @@
+#!/usr/bin/python3
+import argparse
+import ctypes
+import fcntl
+import json
+import os
+from pathlib import Path
+import struct
+import time
+import xml.etree.ElementTree as ET
+
+
+def kms_outputs(card):
+    descriptor = os.open(card, os.O_RDONLY | os.O_CLOEXEC)
+    identifiers = (ctypes.c_uint32 * 64)()
+    try:
+        # Read DRM resources without probing connectors or changing DRM client capabilities.
+        resources = bytearray(struct.pack('=4Q8I', 0, 0, ctypes.addressof(identifiers), 0,
+                                          0, 0, 64, 0, 0, 0, 0, 0))
+        fcntl.ioctl(descriptor, 0xc04064a0, resources)
+        count = struct.unpack('=4Q8I', resources)[6]
+        if count > 64:
+            raise ValueError('Too many DRM connectors.')
+        result = {}
+        for identifier in identifiers[:count]:
+            mode = ctypes.create_string_buffer(68)
+            connector = bytearray(struct.pack('=4Q12I', 0, ctypes.addressof(mode), 0, 0,
+                                              1, 0, 0, 0, identifier, 0, 0, 0, 0, 0, 0, 0))
+            fcntl.ioctl(descriptor, 0xc05064a7, connector)
+            fields = struct.unpack('=4Q12I', connector)
+            kind = {10: 'DP', 11: 'HDMI-A', 14: 'eDP', 16: 'DSI'}.get(fields[9])
+            if not kind or fields[11] != 1:
+                continue
+            active = False
+            if fields[7]:
+                encoder = bytearray(struct.pack('=5I', fields[7], 0, 0, 0, 0))
+                fcntl.ioctl(descriptor, 0xc01464a6, encoder)
+                crtc_id = struct.unpack('=5I', encoder)[2]
+                if crtc_id:
+                    crtc = bytearray(104)
+                    struct.pack_into('=I', crtc, 12, crtc_id)
+                    fcntl.ioctl(descriptor, 0xc06864a1, crtc)
+                    active = bool(struct.unpack_from('=I', crtc, 32)[0])
+            result[f'{kind}-{fields[10]}'] = (identifier, active)
+        return result
+    finally:
+        os.close(descriptor)
+
+
+def layout(state):
+    monitors = {tuple(spec): (modes, props) for spec, modes, props in state[1]}
+    request = []
+    for x, y, scale, transform, primary, specs, props in state[2]:
+        outputs = []
+        for spec in specs:
+            modes, properties = monitors[tuple(spec)]
+            current, = [mode[0] for mode in modes if mode[-1].get('is-current')]
+            output_props = {}
+            if 'color-mode' in properties:
+                output_props['color-mode'] = properties['color-mode']
+            outputs.append((spec[0], current, output_props))
+        request.append((x, y, scale, transform, primary, outputs))
+    return request
+
+
+def ordered_layout(state):
+    modes = {(spec[0], mode[0]): mode for spec, entries, props in state[1] for mode in entries}
+    return sorted(layout(state), key=lambda logical: max(modes[s[0], s[1]][1] for s in logical[5]),
+                  reverse=True)
+
+
+def signature(request):
+    return json.dumps(sorted(request), sort_keys=True)
+
+
+def topology(state):
+    return sorted(tuple(spec) for spec, modes, props in state[1])
+
+
+def internal_layout(state, saved):
+    spec, modes, props = next(monitor for monitor in state[1] if monitor[2].get('is-builtin'))
+    preferred, = [mode for mode in modes if mode[-1].get('is-preferred')]
+    properties = {'color-mode': props['color-mode']} if 'color-mode' in props else {}
+    # GNOME can expose the panel's native portrait mode as an oriented landscape mode.
+    transform = int(preferred[2] > preferred[1])
+    fallback = [(0, 0, preferred[4], transform, True, [(spec[0], preferred[0], properties)])]
+    rank = 0
+    try:
+        document = ET.fromstring(saved)
+        for config in document.findall('configuration'):
+            logicals = config.findall('logicalmonitor')
+            for logical in logicals:
+                monitors = logical.findall('monitor')
+                if len(monitors) != 1:
+                    continue
+                monitor = monitors[0]
+                if monitor.findtext('monitorspec/connector') != spec[0]:
+                    continue
+                width, height = (int(monitor.findtext('mode/' + axis, '0')) for axis in ('width', 'height'))
+                if (width, height) != tuple(preferred[1:3]):
+                    continue
+                candidate_rank = 2 if len(logicals) == 1 else 1
+                if candidate_rank <= rank:
+                    continue
+                transform = {'normal': 0, 'left': 1, 'upside_down': 2, 'right': 3}[
+                    logical.findtext('transform/rotation', 'normal')]
+                if logical.findtext('transform/flipped') == 'yes':
+                    transform += 4
+                scale = float(logical.findtext('scale', str(preferred[4])))
+                if scale in preferred[5]:
+                    fallback = [(0, 0, scale, transform, True, [(spec[0], preferred[0], properties)])]
+                    rank = candidate_rank
+    except (ET.ParseError, ValueError, KeyError):
+        pass
+    return fallback
+
+
+class DisplayConfig:
+    def __init__(self):
+        from gi.repository import Gio, GLib
+        self.Gio, self.GLib = Gio, GLib
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.system = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        self.user_path, = self.system.call_sync(
+            'org.freedesktop.login1', '/org/freedesktop/login1', 'org.freedesktop.login1.Manager',
+            'GetUser', GLib.Variant('(u)', (os.getuid(),)), None,
+            Gio.DBusCallFlags.NONE, 10000, None).unpack()
+
+    def call(self, interface, method, args=None):
+        return self.bus.call_sync('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+                                  interface, method, args, None,
+                                  self.Gio.DBusCallFlags.NONE, 10000, None).unpack()
+
+    def state(self):
+        return self.call('org.gnome.Mutter.DisplayConfig', 'GetCurrentState')
+
+    def awake(self):
+        power, = self.call('org.freedesktop.DBus.Properties', 'Get',
+                          self.GLib.Variant('(ss)', ('org.gnome.Mutter.DisplayConfig', 'PowerSaveMode')))
+        display, = self.system.call_sync(
+            'org.freedesktop.login1', self.user_path, 'org.freedesktop.DBus.Properties', 'Get',
+            self.GLib.Variant('(ss)', ('org.freedesktop.login1.User', 'Display')), None,
+            self.Gio.DBusCallFlags.NONE, 10000, None).unpack()
+        if not display[0] or power != 0:
+            return False
+        active, = self.system.call_sync(
+            'org.freedesktop.login1', display[1], 'org.freedesktop.DBus.Properties', 'Get',
+            self.GLib.Variant('(ss)', ('org.freedesktop.login1.Session', 'Active')), None,
+            self.Gio.DBusCallFlags.NONE, 10000, None).unpack()
+        return active
+
+    def apply(self, state, request):
+        properties = {}
+        if 'layout-mode' in state[3]:
+            properties['layout-mode'] = self.GLib.Variant('u', state[3]['layout-mode'])
+        typed = []
+        for x, y, scale, transform, primary, outputs in request:
+            typed.append((x, y, scale, transform, primary,
+                          [(name, mode, {key: self.GLib.Variant('u', value) for key, value in props.items()})
+                           for name, mode, props in outputs]))
+        self.call('org.gnome.Mutter.DisplayConfig', 'ApplyMonitorsConfig',
+                  self.GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', (state[0], 1, typed, properties)))
+
+
+def recover(client, state, card, saved):
+    request = ordered_layout(state)
+    fallback = internal_layout(state, saved)
+    client.apply(state, fallback)
+    time.sleep(2)
+    current = client.state()
+    if topology(current) != topology(state) or signature(layout(current)) != signature(fallback):
+        return False
+    if not client.awake():
+        return False
+    client.apply(current, request)
+    time.sleep(2)
+    current = client.state()
+    if signature(layout(current)) != signature(request):
+        return False
+    expected = {output[0] for logical in request for output in logical[5]}
+    success = {name for name, (_, active) in kms_outputs(card).items() if active} == expected
+    if not success and topology(current) == topology(state) and client.awake():
+        client.apply(current, fallback)
+    return success
+
+
+def main(once=False):
+    if os.environ.get('XDG_SESSION_TYPE') != 'wayland' or not os.environ.get('XDG_RUNTIME_DIR'):
+        return
+    if '-vendor-' not in os.uname().release:
+        return
+    if b'anbernic,rg-vita-pro\0' not in Path('/proc/device-tree/compatible').read_bytes():
+        return
+    with (Path(os.environ['XDG_RUNTIME_DIR']) / 'vita-display-recovery.lock').open('w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        client = DisplayConfig()
+        observed = attempted = None
+        changed = retry_after = 0
+        while True:
+            try:
+                state = client.state()
+                request = layout(state)
+                expected = {output[0] for logical in request for output in logical[5]}
+                eligible = (len(request) == 3 and len(expected) == 3 and
+                            all(len(logical[5]) == 1 for logical in request) and
+                            all(name.startswith('DP-') for name in expected))
+                if client.awake() and eligible:
+                    for card in sorted(Path('/dev/dri').glob('card*')):
+                        try:
+                            outputs = kms_outputs(card)
+                        except OSError:
+                            continue
+                        if not expected <= outputs.keys():
+                            continue
+                        key = (signature(request), tuple(sorted((name, value[0]) for name, value in outputs.items())))
+                        now = time.monotonic()
+                        if key != observed:
+                            observed, changed = key, now
+                        active = {name for name, (_, enabled) in outputs.items() if enabled}
+                        if (active != expected and key != attempted and now >= retry_after and
+                                (once or now - changed >= 3)):
+                            attempted, retry_after = key, now + 30
+                            try:
+                                saved = (Path.home() / '.config/monitors.xml').read_bytes()
+                            except FileNotFoundError:
+                                saved = b''
+                            print('Recovering rejected display assignment.', flush=True)
+                            success = recover(client, state, card, saved)
+                            print('Display recovery succeeds.' if success else 'Display recovery fails.', flush=True)
+                        break
+                else:
+                    observed = None
+            except Exception as error:
+                print(f'Display recovery error: {error}', flush=True)
+            if once:
+                return
+            time.sleep(2)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--once', action='store_true')
+    main(parser.parse_args().once)
