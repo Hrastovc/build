@@ -183,6 +183,13 @@
 		};
 	};
 
+	vibrator {
+		compatible = "gpio-vibrator";
+		enable-gpios = <&gpio2 RK_PD7 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&vibrator_enable>;
+	};
+
 	/*
 	 * System rail is 3.8V on this handheld (edge DT: vcc_3v8_sys).
 	 * Named vcc_sys so rk3576-rk806.dtsi supply phandles resolve.
@@ -576,6 +583,19 @@
 	};
 };
 
+&i2c2 {
+	status = "okay";
+
+	imu@68 {
+		compatible = "invensense,icm42607p";
+		reg = <0x68>;
+		/* Align sensor axes with the panel's native orientation. */
+		mount-matrix = "0", "1", "0",
+			       "1", "0", "0",
+			       "0", "0", "-1";
+	};
+};
+
 &i2c6 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c6m3_xfer>;
@@ -742,6 +762,12 @@
 };
 
 &pinctrl {
+	vibrator {
+		vibrator_enable: vibrator-enable {
+			rockchip,pins = <2 RK_PD7 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
 	audio {
 		hp_amp_enable_h: hp-amp-enable {
 			rockchip,pins = <0 RK_PC3 RK_FUNC_GPIO &pcfg_pull_none>;
