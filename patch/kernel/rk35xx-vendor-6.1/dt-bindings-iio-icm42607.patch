@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0100
+Subject: [PATCH] dt-bindings: iio: allow ICM42607 devices on vendor kernels
+
+Describe ICM42607 variants and mounting data.
+Keep interrupts required for existing ICM42600 variants.
+
+Upstream: https://github.com/torvalds/linux/blob/0c2bc7e77f8a46125d6da37a048612fe7dd4be24/Documentation/devicetree/bindings/iio/imu/invensense,icm42600.yaml
+
+Signed-off-by: hrastovc <hrastovc@gmail.com>
+---
+diff --git a/Documentation/devicetree/bindings/iio/imu/invensense,icm42600.yaml b/Documentation/devicetree/bindings/iio/imu/invensense,icm42600.yaml
+--- a/Documentation/devicetree/bindings/iio/imu/invensense,icm42600.yaml
++++ b/Documentation/devicetree/bindings/iio/imu/invensense,icm42600.yaml
+@@ -30,6 +30,8 @@
+       - invensense,icm42600
+       - invensense,icm42602
+       - invensense,icm42605
++      - invensense,icm42607
++      - invensense,icm42607p
+       - invensense,icm42622
+ 
+   reg:
+@@ -37,6 +39,8 @@
+ 
+   interrupts:
+     maxItems: 1
++
++  mount-matrix: true
+ 
+   drive-open-drain:
+     type: boolean
+@@ -53,10 +57,20 @@
+ required:
+   - compatible
+   - reg
+-  - interrupts
+ 
+ allOf:
+   - $ref: /schemas/spi/spi-peripheral-props.yaml#
++  - if:
++      properties:
++        compatible:
++          enum:
++            - invensense,icm42600
++            - invensense,icm42602
++            - invensense,icm42605
++            - invensense,icm42622
++    then:
++      required:
++        - interrupts
+ 
+ unevaluatedProperties: false
+ 
