@@ -144,6 +144,9 @@ Direct HDMI passes P2213 at 1680x1050 through HDMI-to-DVI.
 The first HDMI connection can miss EDID and use a 1080p fallback. Reconnection restores native P2213 detection.
 The tested USB-C-to-HDMI cable with HDMI-to-DVI and DVI cabling produces no picture on P2213.
 
+Fairikabe remains outside the first release's validated hardware scope.
+The following Fairikabe results remain experimental.
+
 Fairikabe passes two native modes over four HBR3 lanes in reverse orientation.
 Fairikabe can omit P2720D's native timing when another DVI sink connects.
 The kernel exposes P2720D's 2560x1440 mode on MST connectors without an EDID profile.
