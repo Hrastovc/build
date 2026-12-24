@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Mon, 14 Dec 2026 22:10:00 +0100
+Subject: [PATCH] drm/rockchip: protect the DSI pixel clock during DP modesets
+
+Keep the internal display stable when DisplayPort restores console modes.
+
+Signed-off-by: hrastovc <hrastovc@gmail.com>
+---
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop2.c
+@@ -6611,6 +6611,15 @@ static int vop2_clk_set_parent_extend(struct vop2_video_port *vp,
+ 				vop2_clk_set_parent(vp->dclk, vp->dclk_parent);
+ 				DRM_INFO("No free hdmi phy pll for DP, use default parent\n");
+ 			}
++		} else if (vcstate->output_if & (VOP_OUTPUT_IF_MIPI0 | VOP_OUTPUT_IF_MIPI1)) {
++			struct clk *parent = clk_get_parent(vp->dclk);
++
++			/* DSI can inherit a PHY clock from an earlier DP mode. */
++			if (hdmi0_phy_pll && clk_is_match(parent, hdmi0_phy_pll->clk))
++				hdmi0_phy_pll->vp_mask |= BIT(vp->id);
++
++			if (hdmi1_phy_pll && clk_is_match(parent, hdmi1_phy_pll->clk))
++				hdmi1_phy_pll->vp_mask |= BIT(vp->id);
+ 		}
+ 	} else {
+ 		if (hdmi0_phy_pll && (BIT(vp->id) & hdmi0_phy_pll->vp_mask))
