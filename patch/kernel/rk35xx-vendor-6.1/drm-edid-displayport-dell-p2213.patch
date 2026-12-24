@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Thu, 24 Dec 2026 12:00:00 +0100
+Subject: [PATCH] drm/edid: add the P2213 DisplayPort mode quirk
+
+Expose the 125 MHz native mode on the P2213 DisplayPort input.
+Keep three native displays within the two-lane HBR3 budget.
+
+Signed-off-by: hrastovc <hrastovc@gmail.com>
+---
+diff --git a/drivers/gpu/drm/drm_edid.c b/drivers/gpu/drm/drm_edid.c
+--- a/drivers/gpu/drm/drm_edid.c
++++ b/drivers/gpu/drm/drm_edid.c
+@@ -122,6 +122,7 @@
+ } edid_quirk_list[] = {
+ 	/* Dell P2213: preserve EDID modes and add 60 Hz with reduced blanking. */
+ 	EDID_QUIRK('D', 'E', 'L', 0xf042, EDID_QUIRK_P2213_REDUCED_BLANKING),
++	EDID_QUIRK('D', 'E', 'L', 0xf043, EDID_QUIRK_P2213_REDUCED_BLANKING),
+ 	EDID_QUIRK('D', 'E', 'L', 0xd100, EDID_QUIRK_P2720D_NATIVE),
+ 
+ 	/* Acer AL1706 */
+-- 
+2.47.3
