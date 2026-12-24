@@ -105,7 +105,8 @@ user_config__anbernic_rg_vita_pro_dock_packages
 '''
     subprocess.run(['bash', '-c', command, 'test',
                     str(ROOT / 'config/boards/anbernic-rg-vita-pro.conf'),
-                    branch, str(package), str(image), str(private)], check=True)
+                    branch, str(package), str(image), str(private)],
+                   env={**os.environ, 'SRC': str(ROOT)}, check=True)
     unit = package / 'etc/systemd/system/multi-user.target.wants/vita-dock-edid.service'
     setup = package / 'etc/systemd/system/armbian-firstrun-gui.service.d/20-vita-panel.conf'
     if branch == 'vendor':

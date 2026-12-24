@@ -53,6 +53,7 @@ The kernel preserves the Dell P2213's original modes and adds 1680x1050 at 60.00
 GNOME labels the added mode 60.00 Hz. Its pixel clock is 125 MHz.
 The original 146.25 MHz timing remains available as 59.95 Hz.
 The model-specific quirk requires no captured EDID, monitor serial, or profile service.
+The quirk covers P2213 DVI and DisplayPort inputs.
 Other monitors retain their reported modes.
 
 Refresh choices depend on monitor capabilities. Arbitrary refresh values are not available through GNOME Settings.
@@ -83,11 +84,14 @@ Read logs from `$XDG_RUNTIME_DIR/vita-dock-displays.log`.
 
 ## HP G5 triple preset
 
-The tested connection uses these cables:
+The previous hardware tests use these cables:
 
 - P2720D: DisplayPort to DisplayPort.
 - First P2213: HDMI to DVI.
 - Second P2213: DisplayPort to DVI.
+
+The release target now connects both P2213 monitors through dock DisplayPort and P2720D through dock HDMI.
+Native modes, reconnection, and login pass with this wiring.
 
 | Monitor | Native resolution | Refresh | Pixel clock | MST slots |
 |---------|-------------------|---------|-------------|-----------|
@@ -173,6 +177,17 @@ Custom `.force.bin` profiles also replace matching EDIDs that contain the same r
 Fairikabe's normal orientation times out on the first AUX read before link training.
 The second Fairikabe DP-to-HDMI MST hub remains unsupported in the tested cascade.
 DSI shutdown can log command timeouts. The tested dock removal restores the internal screen.
+
+## Browser video decoding
+
+Hardware video decoding in Firefox and Google Chrome remains a release requirement.
+The board enables the MPP service, video decoder, and decoder IOMMU.
+Video group members can access the decoder and system DMA heaps.
+H.264 and VP9 hardware decoding each match 120 software reference frames.
+The browser decoding path still requires userspace integration and hardware validation.
+GPU acceleration alone does not establish hardware video decoding.
+Verify actual decoder activity, playback quality, frame drops, and browser sandbox operation.
+Test H.264 and VP9 at 1080p60 before higher resolutions and additional codec profiles.
 
 ## Board validation
 
