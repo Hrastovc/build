@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+case "$1" in
+	remove|abort-install|disappear)
+		for name in firefox-esr google-chrome; do
+			file="/usr/share/applications/$name.desktop"
+			if [ "$(dpkg-divert --listpackage "$file")" = armbian-vita-media ]; then
+				dpkg-divert --quiet --remove --rename --package armbian-vita-media --divert "$file.vita-distrib" "$file"
+			fi
+		done
+		;;
+esac

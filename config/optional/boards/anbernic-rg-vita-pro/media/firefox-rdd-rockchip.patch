@@ -1,0 +1,54 @@
+Description: Enable Rockchip MPP decoding in the RDD sandbox
+ Allow MPP decoding while the RDD sandbox remains active.
+Origin: local
+Forwarded: no
+Last-Update: 2026-12-24
+
+--- a/security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp
++++ b/security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp
+@@ -1022,6 +1022,25 @@
+   // server access, as of bug 1769499).
+   AddGLDependencies(policy.get());
+ 
++#if defined(__aarch64__)
++  struct stat mppDevice;
++  if (stat("/dev/mpp_service", &mppDevice) == 0 && S_ISCHR(mppDevice.st_mode)) {
++    // Rockchip VA-API uses MPP and system DMA heaps.
++    policy->AddPath(rdwr, "/dev/mpp_service");
++    policy->AddPath(rdonly, "/dev/dma_heap");
++    policy->AddPath(rdonly, "/dev/dma_heap/system");
++    policy->AddPath(rdonly, "/dev/dma_heap/system-uncached");
++    // MPP reads the SoC and kernel identifiers.
++    policy->AddPath(rdonly, "/proc/version");
++    policy->AddPath(rdonly, "/proc/device-tree/compatible");
++    policy->AddPath(rdonly, "/sys/firmware/devicetree/base/compatible");
++    policy->AddAncestors("/proc/device-tree/compatible", rdonly);
++    policy->AddAncestors("/sys/firmware/devicetree/base/compatible", rdonly);
++    policy->AddPath(rdonly, "/proc/mpp_service/supports-cmd");
++    policy->AddPath(rdonly, "/proc/mpp_service/support_cmd");
++  }
++#endif
++
+   // FFmpeg and GPU drivers may need general-case library loading
+   AddLdconfigPaths(policy.get());
+   AddLdLibraryEnvPaths(policy.get());
+--- a/security/sandbox/linux/SandboxFilter.cpp
++++ b/security/sandbox/linux/SandboxFilter.cpp
+@@ -2076,6 +2076,9 @@
+             static_cast<unsigned long>('F') << _IOC_TYPESHIFT;
+ 
+ #if defined(__aarch64__)
++        // Rockchip MPP exposes one request interface.
++        static constexpr unsigned long kRockchipMppConfig =
++            _IOW('v', 1, unsigned int);
+         // NVIDIA decoder, from Linux4Tegra
+         // http://lists.mplayerhq.hu/pipermail/ffmpeg-devel/2024-May/328552.html
+         static constexpr unsigned long kNvidiaNvmapType =
+@@ -2095,6 +2098,7 @@
+ #endif
+         // NVIDIA decoder from Linux4Tegra, this is specific to Tegra ARM64 SoC
+ #if defined(__aarch64__)
++            .ElseIf(request == kRockchipMppConfig, Allow())
+             .ElseIf(shifted_type == kNvidiaNvmapType, Allow())
+             .ElseIf(shifted_type == kNvidiaNvhostType, Allow())
+ #endif  // defined(__aarch64__)

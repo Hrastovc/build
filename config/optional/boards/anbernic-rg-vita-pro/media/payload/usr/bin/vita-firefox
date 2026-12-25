@@ -1,0 +1,7 @@
+#!/bin/sh
+unset MOZ_DISABLE_RDD_SANDBOX MOZ_DISABLE_CONTENT_SANDBOX
+export LIBVA_DRIVER_NAME=rockchip
+export LIBVA_DRIVERS_PATH=/opt/armbian-vita-media/dri
+export LD_LIBRARY_PATH="/opt/armbian-vita-media/lib:/opt/armbian-vita-media/dri${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export MOZ_ENABLE_WAYLAND=1
+exec /usr/bin/firefox-esr "$@"

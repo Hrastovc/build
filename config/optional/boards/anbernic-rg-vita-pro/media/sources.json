@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "package": "armbian-vita-media",
+  "version": "1.0.0~rc2",
+  "prefix": "/opt/armbian-vita-media",
+  "architecture": "arm64",
+  "distribution": "trixie",
+  "sources": [
+    {
+      "name": "mpp",
+      "revision": "9b56348cc61393c84662e6d6dd78feae67773a36",
+      "archive": "mpp-source.tar.gz",
+      "sha256": "d34e8bb98523a9abdeb48b6ccea038b50ba462ab85672402d917f8094185243e",
+      "url": "https://github.com/rockchip-linux/mpp.git",
+      "tar_sha256": "59a5243e73232b79237f86a338fd92dbc2298cc220e47d623e4370d79c33f0f9"
+    },
+    {
+      "name": "rockchip-vaapi",
+      "revision": "3b9ecb509986c577fe2de3916cbbfb48c8701c5d",
+      "archive": "rockchip-vaapi-source.tar.gz",
+      "sha256": "6a4912ff1d325b00b133e8463de463bec0917657b7e90386f84bb161e5540924",
+      "url": "https://github.com/defcom5-rockchip/rockchip-vaapi.git",
+      "tar_sha256": "399dcb9f584d2a20e16ade5ee93566b76823d1539e94dd5ab4f633405098d4d2"
+    }
+  ],
+  "firefox": {
+    "source_version": "153.9.0esr-1~deb13u1",
+    "version": "153.9.0esr-1~deb13u1+vita1",
+    "files": [
+      {
+        "name": "firefox-esr_153.9.0esr-1~deb13u1.dsc",
+        "sha256": "120500a46edef7386fa443155ab1d78ead61ee62b88ebc678b1f91570711603d"
+      },
+      {
+        "name": "firefox-esr_153.9.0esr.orig.tar.xz",
+        "sha256": "6e7a8c0f8827b14f9eddd771b4b991f540fab18df5f703f257aa63b2af27d6e1"
+      },
+      {
+        "name": "firefox-esr_153.9.0esr-1~deb13u1.debian.tar.xz",
+        "sha256": "c00ed9c6bc78aa3b26c07ffcd8c1176643bc8c761b67b313a5e4747360b0c2da"
+      }
+    ],
+    "patched_files": {
+      "security/sandbox/linux/broker/SandboxBrokerPolicyFactory.cpp": "e516939f45a306e536d1cc8a4d339f9ee1512c632aef55266a57abe7aeee5fe4",
+      "security/sandbox/linux/SandboxFilter.cpp": "2ef0b6b068710608d6af44b89eb39bec306c47dac4f7db7ce925a85326761745"
+    }
+  },
+  "chrome": {
+    "minimum_version": "159.0.8154.112-1",
+    "gpu_sandbox": "Chrome skips GPU seccomp during hardware decoding. Renderers retain seccomp. This limitation is accepted for the first release."
+  }
+}

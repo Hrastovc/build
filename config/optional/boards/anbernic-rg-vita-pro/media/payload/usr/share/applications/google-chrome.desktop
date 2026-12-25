@@ -1,0 +1,21 @@
+[Desktop Entry]
+Version=1.0
+Name=Google Chrome
+Comment=Browse the web
+Exec=/usr/bin/vita-chrome %U
+Terminal=false
+Type=Application
+Icon=google-chrome
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
+StartupWMClass=Google-chrome
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/usr/bin/vita-chrome --new-window
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=/usr/bin/vita-chrome --incognito

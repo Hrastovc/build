@@ -137,6 +137,25 @@ user_config__anbernic_rg_vita_pro_dock_packages
         assert not (image / 'packages.txt').exists()
 
 
+@pytest.mark.parametrize('branch,release,desktop,environment,enabled', [
+    ('vendor', 'trixie', 'yes', 'gnome', True),
+    ('edge', 'trixie', 'yes', 'gnome', False),
+    ('vendor', 'noble', 'yes', 'gnome', False),
+    ('vendor', 'trixie', 'no', 'gnome', False),
+    ('vendor', 'trixie', 'yes', 'xfce', False),
+])
+def test_media_extension_is_limited_to_the_tested_image(branch, release, desktop, environment, enabled):
+    command = '''
+set -eu
+enable_extension() { printf '%s\n' "$1"; }
+BRANCH=$2 RELEASE=$3 BUILD_DESKTOP=$4 DESKTOP_ENVIRONMENT=$5
+source "$1"
+'''
+    output = subprocess.check_output(['bash', '-c', command, 'test',
+        str(ROOT / 'config/boards/anbernic-rg-vita-pro.conf'), branch, release, desktop, environment], text=True)
+    assert output.strip() == ('rg-vita-media' if enabled else '')
+
+
 @pytest.mark.parametrize('verify_failure', [False, True])
 def test_layout_uses_preferred_modes_without_changing_displays(tmp_path, verify_failure):
     binaries = tmp_path / 'bin'

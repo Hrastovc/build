@@ -1,0 +1,8 @@
+#!/bin/sh
+export LIBVA_DRIVER_NAME=rockchip
+export LIBVA_DRIVERS_PATH=/opt/armbian-vita-media/dri
+export LD_LIBRARY_PATH="/opt/armbian-vita-media/lib:/opt/armbian-vita-media/dri${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /usr/bin/google-chrome-stable \
+	--ozone-platform=wayland --use-gl=angle --use-angle=gles --ignore-gpu-blocklist \
+	--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks \
+	"$@"

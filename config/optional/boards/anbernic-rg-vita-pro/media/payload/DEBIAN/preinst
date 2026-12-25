@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+for name in firefox-esr google-chrome; do
+	file="/usr/share/applications/$name.desktop"
+	owner=$(dpkg-divert --listpackage "$file")
+	case "$owner" in
+		armbian-vita-media) ;;
+		'') dpkg-divert --quiet --add --rename --package armbian-vita-media --divert "$file.vita-distrib" "$file" ;;
+		*) echo "Another package owns the browser launcher diversion." >&2; exit 1 ;;
+	esac
+done

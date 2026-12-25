@@ -4,6 +4,8 @@ The vendor target uses the Rockchip 6.1 kernel.
 The edge target retains its existing configuration.
 Vendor-specific services and touch workarounds stay out of edge BSP packages.
 
+Prepare the [browser packages](media/README.md) before building the vendor GNOME image.
+
 Build a generic GNOME image:
 
 ```sh
@@ -183,14 +185,26 @@ DSI shutdown can log command timeouts. The tested dock removal restores the inte
 
 ## Browser video decoding
 
-Hardware video decoding in Firefox and Google Chrome remains a release requirement.
+The vendor GNOME image includes Firefox ESR and Google Chrome with MPP-backed VA-API decoding.
 The board enables the MPP service, video decoder, and decoder IOMMU.
 Video group members can access the decoder and system DMA heaps.
 H.264 and VP9 hardware decoding each match 120 software reference frames.
-The browser decoding path still requires userspace integration and hardware validation.
+H.264 and VP9 tests cover 1080p60 in both browsers.
+Firefox retains its RDD sandbox.
+Chrome retains renderer seccomp but skips GPU seccomp on the tested vendor stack.
+This Chrome limitation remains documented for the first release.
+The launchers contain no sandbox-disable flags.
+
+The package supplies private decoder libraries and default Firefox preferences.
+The package restores the stock browser launchers when removed.
+Browser updates remain enabled. New browser versions require repeat hardware validation.
+The package contains no monitor profile.
+
+The silent YouTube reference exercises a 3840×2160 source at 60 frames per second in Chrome.
+The test uses the official player on a 2560×1440 monitor.
+The frame-counter reference does not establish performance for complex 4K content.
 GPU acceleration alone does not establish hardware video decoding.
-Verify actual decoder activity, playback quality, frame drops, and browser sandbox operation.
-Test H.264 and VP9 at 1080p60 before higher resolutions and additional codec profiles.
+Check decoder activity, frame drops, temperature, and playback quality when testing other codecs.
 
 ## Board validation
 
