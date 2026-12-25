@@ -77,6 +77,33 @@ def topology(state):
     return sorted(tuple(spec) for spec, modes, props in state[1])
 
 
+def kms_card(state):
+    required = {spec[0] for spec, modes, props in state[1]}
+    for card in sorted(Path('/dev/dri').glob('card*')):
+        try:
+            outputs = kms_outputs(card)
+        except OSError:
+            continue
+        if required <= outputs.keys():
+            return card, outputs
+    return None
+
+
+class RecoveryCycle:
+    def __init__(self):
+        self.key = None
+        self.awake = False
+        self.handled = False
+        self.number = 0
+
+    def observe(self, state, outputs, awake):
+        key = (tuple(topology(state)), tuple(sorted((name, value[0]) for name, value in outputs.items())))
+        if key != self.key or (awake and not self.awake):
+            self.number += 1
+            self.handled = False
+        self.key, self.awake = key, awake
+
+
 def saved_layout(state, saved):
     monitors = {tuple(spec[1:]): (spec, modes, props) for spec, modes, props in state[1]}
     if len(monitors) != len(state[1]):
@@ -276,49 +303,44 @@ def main(once=False):
         except BlockingIOError:
             return
         client = DisplayConfig()
+        cycle = RecoveryCycle()
         observed = attempted = None
-        previous_topology, restored_topology = None, False
         changed = retry_after = 0
         while True:
             try:
                 state = client.state()
-                connected = topology(state)
-                if connected != previous_topology:
-                    previous_topology, restored_topology = connected, False
-                try:
-                    saved = (Path.home() / '.config/monitors.xml').read_bytes()
-                except FileNotFoundError:
-                    saved = b''
-                restored = None if restored_topology else saved_layout(state, saved)
-                request = restored if restored is not None else layout(state)
-                expected = {output[0] for logical in request for output in logical[5]}
-                eligible = (len(request) == 3 and len(expected) == 3 and
-                            all(len(logical[5]) == 1 for logical in request) and
-                            all(name.startswith('DP-') for name in expected))
-                if client.awake() and eligible:
-                    for card in sorted(Path('/dev/dri').glob('card*')):
-                        try:
-                            outputs = kms_outputs(card)
-                        except OSError:
-                            continue
-                        if not expected <= outputs.keys():
-                            continue
-                        key = (signature(request), signature(layout(state)),
-                               tuple(sorted((name, value[0]) for name, value in outputs.items())))
+                selected = kms_card(state)
+                if selected is not None:
+                    card, outputs = selected
+                    awake = client.awake()
+                    cycle.observe(state, outputs, awake)
+                    try:
+                        saved = (Path.home() / '.config/monitors.xml').read_bytes()
+                    except FileNotFoundError:
+                        saved = b''
+                    restored = None if cycle.handled else saved_layout(state, saved)
+                    request = restored if restored is not None else layout(state)
+                    expected = {output[0] for logical in request for output in logical[5]}
+                    eligible = (len(request) == 3 and len(expected) == 3 and
+                                all(len(logical[5]) == 1 for logical in request) and
+                                all(name.startswith('DP-') for name in expected))
+                    if awake and eligible:
+                        key = (cycle.number, signature(request), signature(layout(state)))
                         now = time.monotonic()
                         if key != observed:
                             observed, changed = key, now
                         active = {name for name, (_, enabled) in outputs.items() if enabled}
                         if active == expected:
-                            restored_topology = True
+                            cycle.handled = True
                         if (active != expected and key != attempted and now >= retry_after and
                                 (once or now - changed >= 3)):
                             attempted, retry_after = key, now + 30
-                            restored_topology = True
+                            cycle.handled = True
                             print('Recovering rejected display assignment.', flush=True)
                             success = recover(client, state, card, saved, request)
                             print('Display recovery succeeds.' if success else 'Display recovery fails.', flush=True)
-                        break
+                    else:
+                        observed = None
                 else:
                     observed = None
             except Exception as error:

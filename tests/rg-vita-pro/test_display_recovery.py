@@ -221,3 +221,66 @@ def test_recovery_applies_the_saved_layout_after_connector_renaming(monkeypatch,
         f'DP-{index}': (index, True) for index in (10, 11, 12)})
     assert recovery.recover(client, state, 'card', ET.tostring(saved), request)
     assert client.requests[-1] == request
+
+
+def test_recreated_mst_connectors_allow_restoration_with_unchanged_names(state, saved):
+    outputs = {spec[0]: (index + 200, False) for index, (spec, modes, props) in enumerate(state[1])}
+    cycle = recovery.RecoveryCycle()
+    cycle.observe(state, outputs, True)
+    cycle.handled = True
+    previous = cycle.number
+    recreated = {name: (identifier + 10 if name.startswith('DP-') else identifier, active)
+                 for name, (identifier, active) in outputs.items()}
+    cycle.observe(state, recreated, True)
+    assert cycle.number != previous
+    assert not cycle.handled
+    assert recovery.saved_layout(state, ET.tostring(saved)) is not None
+
+
+def test_display_wake_allows_restoration_without_a_connector_change(state, saved):
+    outputs = {spec[0]: (index + 200, False) for index, (spec, modes, props) in enumerate(state[1])}
+    cycle = recovery.RecoveryCycle()
+    cycle.observe(state, outputs, True)
+    cycle.handled = True
+    previous = cycle.number
+    cycle.observe(state, outputs, False)
+    cycle.observe(state, outputs, True)
+    assert cycle.number != previous
+    assert not cycle.handled
+    assert recovery.saved_layout(state, ET.tostring(saved)) is not None
+
+
+def test_manual_internal_layout_does_not_restart_restoration(state, saved):
+    outputs = {spec[0]: (index + 200, False) for index, (spec, modes, props) in enumerate(state[1])}
+    cycle = recovery.RecoveryCycle()
+    cycle.observe(state, outputs, True)
+    cycle.handled = True
+    previous = cycle.number
+    cycle.observe(state, outputs, True)
+    assert cycle.number == previous
+    assert cycle.handled
+
+
+def test_encoder_changes_do_not_create_a_new_connection(state):
+    outputs = {spec[0]: (index + 200, True) for index, (spec, modes, props) in enumerate(state[1])}
+    cycle = recovery.RecoveryCycle()
+    cycle.observe(state, outputs, True)
+    cycle.handled = True
+    previous = cycle.number
+    cycle.observe(state, {name: (identifier, False) for name, (identifier, active) in outputs.items()}, True)
+    assert cycle.number == previous
+    assert cycle.handled
+
+
+def test_kms_card_requires_the_complete_gnome_topology(monkeypatch, state):
+    cards = [Path('/dev/dri/card0'), Path('/dev/dri/card1'), Path('/dev/dri/card2')]
+    outputs = {spec[0]: (index + 200, False) for index, (spec, modes, props) in enumerate(state[1])}
+    monkeypatch.setattr(recovery.Path, 'glob', lambda path, pattern: cards)
+
+    def read(card):
+        if card == cards[0]:
+            raise OSError('Device changed.')
+        return outputs if card == cards[2] else {'DSI-1': (203, False)}
+
+    monkeypatch.setattr(recovery, 'kms_outputs', read)
+    assert recovery.kms_card(state) == (cards[2], outputs)
