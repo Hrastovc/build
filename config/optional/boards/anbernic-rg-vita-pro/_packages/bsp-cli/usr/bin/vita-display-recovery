@@ -77,6 +77,84 @@ def topology(state):
     return sorted(tuple(spec) for spec, modes, props in state[1])
 
 
+def saved_layout(state, saved):
+    monitors = {tuple(spec[1:]): (spec, modes, props) for spec, modes, props in state[1]}
+    if len(monitors) != len(state[1]):
+        return None
+    external = {identity for identity, (spec, modes, props) in monitors.items()
+                if spec[0].startswith('DP-') and not props.get('is-builtin')}
+    current = layout(state)
+    builtin = {spec[0] for spec, modes, props in state[1] if props.get('is-builtin')}
+    if (len(external) != 3 or len(monitors) != 4 or len(builtin) != 1 or
+            len(current) != 1 or {output[0] for logical in current for output in logical[5]} != builtin):
+        return None
+    if any(not identity[2] or identity[2].lower() == 'unknown' for identity in external):
+        return None
+
+    def specification(element):
+        return tuple(element.findtext(tag, '') for tag in ('connector', 'vendor', 'product', 'serial'))
+
+    try:
+        document = ET.fromstring(saved)
+    except ET.ParseError:
+        return None
+    configs = document.findall('configuration')
+    for config in configs:
+        specs = [specification(item) for item in config.findall('.//monitorspec')]
+        # An exact topology can include an intentional internal-only configuration.
+        if sorted(specs) == topology(state):
+            return None
+    candidates = {}
+    for config in configs:
+        specs = [specification(item) for item in config.findall('.//monitorspec')]
+        if (len(specs) != len(monitors) or {spec[1:] for spec in specs} != monitors.keys() or
+                config.findtext('layoutmode', 'logical') != {1: 'logical', 2: 'physical'}.get(
+                    state[3].get('layout-mode', 1))):
+            continue
+        logicals = config.findall('logicalmonitor')
+        enabled = {specification(item)[1:] for logical in logicals for item in logical.findall('monitor/monitorspec')}
+        if len(logicals) != 3 or enabled != external:
+            continue
+        request = []
+        try:
+            for logical in logicals:
+                monitor, = logical.findall('monitor')
+                # Preserve unsupported settings by leaving their configuration to GNOME.
+                if any(item.tag not in ('x', 'y', 'scale', 'primary', 'transform', 'monitor') for item in logical):
+                    raise ValueError('Unsupported layout setting.')
+                if any(item.tag not in ('monitorspec', 'mode') for item in monitor):
+                    raise ValueError('Unsupported monitor setting.')
+                mode_node = monitor.find('mode')
+                if mode_node is None or any(item.tag not in ('width', 'height', 'rate') for item in mode_node):
+                    raise ValueError('Unsupported mode setting.')
+                spec, modes, props = monitors[specification(monitor.find('monitorspec'))[1:]]
+                width, height = (int(mode_node.findtext(axis, '0')) for axis in ('width', 'height'))
+                rate = float(mode_node.findtext('rate', '0'))
+                mode, = [entry for entry in modes if tuple(entry[1:3]) == (width, height) and
+                         abs(entry[3] - rate) <= 0.001 and not entry[-1].get('is-interlaced')]
+                x, y = (int(logical.findtext(axis, '0')) for axis in ('x', 'y'))
+                scale = float(logical.findtext('scale', '1'))
+                transform = {'normal': 0, 'left': 1, 'upside_down': 2, 'right': 3}[
+                    logical.findtext('transform/rotation', 'normal')]
+                if logical.findtext('transform/flipped', 'no') == 'yes':
+                    transform += 4
+                if min(x, y) < 0 or scale not in mode[5]:
+                    raise ValueError('Unsupported position or scale.')
+                properties = {'color-mode': props['color-mode']} if 'color-mode' in props else {}
+                request.append((x, y, scale, transform, logical.findtext('primary') == 'yes',
+                                [(spec[0], mode[0], properties)]))
+            if sum(logical[4] for logical in request) != 1:
+                continue
+        except (ValueError, KeyError, AttributeError):
+            continue
+        modes = {(spec[0], mode[0]): mode for spec, entries, props in state[1] for mode in entries}
+        request.sort(key=lambda logical: modes[logical[5][0][0], logical[5][0][1]][1], reverse=True)
+        candidates[signature(request)] = request
+    if len(candidates) == 1:
+        return next(iter(candidates.values()))
+    return None
+
+
 def internal_layout(state, saved):
     spec, modes, props = next(monitor for monitor in state[1] if monitor[2].get('is-builtin'))
     preferred, = [mode for mode in modes if mode[-1].get('is-preferred')]
@@ -162,8 +240,9 @@ class DisplayConfig:
                   self.GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', (state[0], 1, typed, properties)))
 
 
-def recover(client, state, card, saved):
-    request = ordered_layout(state)
+def recover(client, state, card, saved, request=None):
+    if request is None:
+        request = ordered_layout(state)
     fallback = internal_layout(state, saved)
     client.apply(state, fallback)
     time.sleep(2)
@@ -198,11 +277,20 @@ def main(once=False):
             return
         client = DisplayConfig()
         observed = attempted = None
+        previous_topology, restored_topology = None, False
         changed = retry_after = 0
         while True:
             try:
                 state = client.state()
-                request = layout(state)
+                connected = topology(state)
+                if connected != previous_topology:
+                    previous_topology, restored_topology = connected, False
+                try:
+                    saved = (Path.home() / '.config/monitors.xml').read_bytes()
+                except FileNotFoundError:
+                    saved = b''
+                restored = None if restored_topology else saved_layout(state, saved)
+                request = restored if restored is not None else layout(state)
                 expected = {output[0] for logical in request for output in logical[5]}
                 eligible = (len(request) == 3 and len(expected) == 3 and
                             all(len(logical[5]) == 1 for logical in request) and
@@ -215,20 +303,20 @@ def main(once=False):
                             continue
                         if not expected <= outputs.keys():
                             continue
-                        key = (signature(request), tuple(sorted((name, value[0]) for name, value in outputs.items())))
+                        key = (signature(request), signature(layout(state)),
+                               tuple(sorted((name, value[0]) for name, value in outputs.items())))
                         now = time.monotonic()
                         if key != observed:
                             observed, changed = key, now
                         active = {name for name, (_, enabled) in outputs.items() if enabled}
+                        if active == expected:
+                            restored_topology = True
                         if (active != expected and key != attempted and now >= retry_after and
                                 (once or now - changed >= 3)):
                             attempted, retry_after = key, now + 30
-                            try:
-                                saved = (Path.home() / '.config/monitors.xml').read_bytes()
-                            except FileNotFoundError:
-                                saved = b''
+                            restored_topology = True
                             print('Recovering rejected display assignment.', flush=True)
-                            success = recover(client, state, card, saved)
+                            success = recover(client, state, card, saved, request)
                             print('Display recovery succeeds.' if success else 'Display recovery fails.', flush=True)
                         break
                 else:

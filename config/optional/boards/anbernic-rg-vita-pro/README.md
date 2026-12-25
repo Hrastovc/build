@@ -44,6 +44,8 @@ Select the resolution and refresh rate before enabling an additional monitor.
 For HP G5 triple display, select 60.00 Hz on both P2213 monitors and disable the built-in display.
 GNOME recovery repairs rejected assignments when three monitors connect through HP G5.
 Recovery retains the chosen modes, positions, rotation, scale, and primary display.
+Recovery matches unique monitor identities when MST connector names change.
+Recovery leaves exact saved configurations and ambiguous profiles to GNOME.
 Recovery can briefly activate the internal screen. Saved layouts remain unchanged.
 Recovery preserves the lock screen and waits while displays are asleep.
 Keep `DISABLE=1` to let GNOME restore layouts without the optional dock helper.

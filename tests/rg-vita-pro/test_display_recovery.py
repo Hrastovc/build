@@ -2,6 +2,7 @@ import copy
 import importlib.machinery
 import importlib.util
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -124,3 +125,99 @@ def test_recovery_stops_when_the_user_or_topology_changes(monkeypatch, state, ch
     monkeypatch.setattr(recovery.time, 'sleep', lambda delay: None)
     assert not recovery.recover(client, state, 'card', b'')
     assert len(client.requests) == 1
+
+
+@pytest.fixture
+def saved(state):
+    document = ET.Element('monitors', version='2')
+    config = ET.SubElement(document, 'configuration')
+    ET.SubElement(config, 'layoutmode').text = 'logical'
+    for index, logical in enumerate(state[2]):
+        node = ET.SubElement(config, 'logicalmonitor')
+        x, y, scale, transform, primary = logical[:5]
+        for tag, value in (('x', x), ('y', y), ('scale', scale), ('primary', 'yes' if primary else 'no')):
+            ET.SubElement(node, tag).text = str(value)
+        rotation = ET.SubElement(node, 'transform')
+        ET.SubElement(rotation, 'rotation').text = 'left' if transform else 'normal'
+        monitor = ET.SubElement(node, 'monitor')
+        spec = ET.SubElement(monitor, 'monitorspec')
+        values = (f'DP-{index + 2}', *state[1][index][0][1:])
+        for tag, value in zip(('connector', 'vendor', 'product', 'serial'), values):
+            ET.SubElement(spec, tag).text = value
+        mode = ET.SubElement(monitor, 'mode')
+        for tag, value in zip(('width', 'height', 'rate'), state[1][index][1][0][1:4]):
+            ET.SubElement(mode, tag).text = str(value)
+    disabled = ET.SubElement(ET.SubElement(config, 'disabled'), 'monitorspec')
+    for tag, value in zip(('connector', 'vendor', 'product', 'serial'), state[1][-1][0]):
+        ET.SubElement(disabled, tag).text = value
+    client = Client(state)
+    client.apply(state, recovery.internal_layout(state, b''))
+    state[:] = client.state()
+    return document
+
+
+def test_saved_layout_uses_monitor_identity_and_preserves_settings(state, saved):
+    before = copy.deepcopy(state)
+    request = recovery.saved_layout(state, ET.tostring(saved))
+    assert [logical[5][0][0] for logical in request] == ['DP-11', 'DP-10', 'DP-12']
+    assert request[0][:5] == (2560, 0, 1.25, 1, True)
+    assert request[0][5] == [('DP-11', '2560x1440@60', {'color-mode': 0})]
+    assert state == before
+
+
+def test_saved_layout_accepts_equivalent_profiles_from_different_dock_ports(state, saved):
+    duplicate = copy.deepcopy(saved.find('configuration'))
+    for index, node in enumerate(duplicate.findall('logicalmonitor/monitor/monitorspec/connector')):
+        node.text = f'DP-{index + 20}'
+    saved.append(duplicate)
+    assert recovery.saved_layout(state, ET.tostring(saved)) is not None
+    duplicate.find('logicalmonitor/x').text = '25'
+    assert recovery.saved_layout(state, ET.tostring(saved)) is None
+
+
+def test_saved_layout_respects_an_exact_internal_only_profile(state, saved):
+    config = ET.SubElement(saved, 'configuration')
+    for spec, modes, props in state[1]:
+        node = ET.SubElement(ET.SubElement(config, 'disabled'), 'monitorspec')
+        for tag, value in zip(('connector', 'vendor', 'product', 'serial'), spec):
+            ET.SubElement(node, tag).text = value
+    assert recovery.saved_layout(state, ET.tostring(saved)) is None
+
+
+@pytest.mark.parametrize('change', ['missing', 'duplicate', 'unknown', 'rate', 'scale', 'setting', 'layout', 'interlace'])
+def test_saved_layout_rejects_unsafe_matches(state, saved, change):
+    if change == 'missing':
+        state[1].pop(0)
+    elif change == 'duplicate':
+        state[1][1] = (('DP-11', *state[1][0][0][1:]), *state[1][1][1:])
+    elif change == 'unknown':
+        state[1][0] = ((*state[1][0][0][:3], 'unknown'), *state[1][0][1:])
+    elif change == 'rate':
+        saved.find('.//mode/rate').text = '59.94'
+    elif change == 'scale':
+        saved.find('.//scale').text = '2'
+    elif change == 'setting':
+        ET.SubElement(saved.find('.//monitor'), 'underscanning').text = 'yes'
+    elif change == 'layout':
+        saved.find('.//layoutmode').text = 'physical'
+    elif change == 'interlace':
+        state[1][0][1][0][-1]['is-interlaced'] = True
+    assert recovery.saved_layout(state, ET.tostring(saved)) is None
+
+
+def test_saved_layout_leaves_active_external_monitors_unchanged(state):
+    assert recovery.saved_layout(state, b'<monitors/>') is None
+
+
+def test_saved_layout_rejects_invalid_xml(state, saved):
+    assert recovery.saved_layout(state, b'<monitors>') is None
+
+
+def test_recovery_applies_the_saved_layout_after_connector_renaming(monkeypatch, state, saved):
+    request = recovery.saved_layout(state, ET.tostring(saved))
+    client = Client(state)
+    monkeypatch.setattr(recovery.time, 'sleep', lambda delay: None)
+    monkeypatch.setattr(recovery, 'kms_outputs', lambda card: {
+        f'DP-{index}': (index, True) for index in (10, 11, 12)})
+    assert recovery.recover(client, state, 'card', ET.tostring(saved), request)
+    assert client.requests[-1] == request
