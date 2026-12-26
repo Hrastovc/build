@@ -80,6 +80,16 @@ def test_display_check_does_not_count_the_render_node_twice():
     assert runner.display_ok(data)
 
 
+def test_display_check_uses_the_adjusted_panel_clock():
+    text = 'Video Port1: ACTIVE\n dclk[152000 kHz] crtc_dclk[142858 kHz] real_dclk[142857 kHz]'
+    assert runner.display_ok({'active_connectors': ['DSI-1'], 'debug': {'/dri/0/summary': text}})
+
+
+def test_display_check_rejects_an_incorrect_adjusted_panel_clock():
+    text = 'Video Port1: ACTIVE\n dclk[152000 kHz] crtc_dclk[142858 kHz] real_dclk[125000 kHz]'
+    assert not runner.display_ok({'active_connectors': ['DSI-1'], 'debug': {'/dri/0/summary': text}})
+
+
 def test_display_check_rejects_a_changed_saved_layout():
     baseline = {'active_connectors': ['DP-2', 'DP-5', 'DP-6'], 'signature': ['native'], 'saved_sha256': 'abc',
         'debug': {'/dri/0/summary': '\n'.join(f'Video Port{i}: ACTIVE\n dclk[125000 kHz] real_dclk[125000 kHz]'

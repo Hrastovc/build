@@ -305,7 +305,9 @@ def display_ok(data, external=False, baseline=None):
     for path, text in summaries[:1]:
         for block in re.split(r'(?=Video Port\d+:)', text):
             if not re.match(r'Video Port\d+: ACTIVE', block): continue
-            pairs = re.findall(r'dclk\[(\d+) kHz\].*real_dclk\[(\d+) kHz\]', block)
+            pairs = re.findall(r'crtc_dclk\[(\d+) kHz\].*real_dclk\[(\d+) kHz\]', block)
+            if not pairs:
+                pairs = re.findall(r'dclk\[(\d+) kHz\].*real_dclk\[(\d+) kHz\]', block)
             if pairs: clocks.append(pairs[0])
     valid &= len(clocks) == (3 if external else 1) and all(abs(int(a) - int(b)) <= 1 for a, b in clocks)
     if external:
