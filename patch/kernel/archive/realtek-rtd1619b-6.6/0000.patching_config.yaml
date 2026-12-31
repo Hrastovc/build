@@ -1,0 +1,11 @@
+config:
+  name: realtek-rtd1619b-6.6
+  kind: kernel
+  type: vendor
+  branch: v6.6.54-xpressreal-t3
+
+  dts-directories:
+    - { source: "dt", target: "arch/arm64/boot/dts/realtek" }
+
+  auto-patch-dt-makefile:
+    - { incremental: true, directory: "arch/arm64/boot/dts/realtek", config-var: "CONFIG_ARCH_REALTEK" }

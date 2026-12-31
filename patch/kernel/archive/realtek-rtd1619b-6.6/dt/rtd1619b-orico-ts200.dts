@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: (GPL-2.0-or-later OR BSD-2-Clause)
+/*
+ * ORICO TS200 NAS, board M7X7-77199D: RTD1619B, 2 GB DDR4, 8 GB eMMC
+ *
+ * The board wiring follows the device tree of the factory firmware.
+ * Stock U-Boot does not change the command line. It is in this file.
+ * Load the kernel at 0x01200000 or higher. See &reserved_memory.
+ */
+
+/dts-v1/;
+
+#include "rtd1619b-bleedingedge.dtsi"
+
+/ {
+	compatible = "orico,ts200", "realtek,bleeding-edge", "realtek,rtd1619b";
+	model = "ORICO TS200 (M7X7-77199D)";
+
+	chosen {
+		stdout-path = "serial0:460800n8";
+		bootargs = "earlycon=uart8250,mmio32,0x98007800 console=ttyS0,460800 8250.nr_uarts=3 loglevel=7 root=LABEL=ROOT rootwait rootfstype=ext4 rw retain_initrd";
+	};
+
+	memory@40000 {
+		device_type = "memory";
+		reg = <0x00040000 0x7ffc0000>; /* 2 GB */
+	};
+
+	/* The LEDs and keys of the evaluation board do not exist here. */
+	/delete-node/ board-leds;
+	/delete-node/ gpio-keys;
+	/delete-node/ rfkill-wifi;
+
+	board_leds: board-leds {
+		compatible = "gpio-leds";
+		status = "okay";
+
+		hdd0_blue {
+			label = "m7:blue:hdd0";
+			gpios = <&gpio 2 GPIO_ACTIVE_HIGH>;
+		};
+
+		hdd0_red {
+			label = "m7:red:hdd0";
+			gpios = <&gpio 3 GPIO_ACTIVE_HIGH>;
+		};
+
+		hdd1_blue {
+			label = "m7:blue:hdd1";
+			gpios = <&gpio 4 GPIO_ACTIVE_HIGH>;
+		};
+
+		hdd1_red {
+			label = "m7:red:hdd1";
+			gpios = <&gpio 5 GPIO_ACTIVE_HIGH>;
+		};
+
+		lan_red {
+			label = "m7:red:lan";
+			gpios = <&gpio 6 GPIO_ACTIVE_HIGH>;
+		};
+
+		status_blue {
+			label = "m7:blue:status";
+			gpios = <&gpio 62 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+
+		status_red {
+			label = "m7:red:status";
+			gpios = <&gpio 63 GPIO_ACTIVE_HIGH>;
+		};
+
+		lan_blue {
+			label = "m7:blue:lan";
+			gpios = <&gpio 64 GPIO_ACTIVE_HIGH>;
+		};
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+		status = "okay";
+
+		power-button {
+			label = "m7:power:switch";
+			linux,code = <KEY_POWER>;
+			gpios = <&gpio 22 GPIO_ACTIVE_LOW>;
+		};
+
+		factory-reset-button {
+			label = "m7:factory:reset";
+			linux,code = <KEY_PROG2>;
+			gpios = <&gpio 31 GPIO_ACTIVE_LOW>;
+		};
+	};
+};
+
+/*
+ * RAM that belongs to the firmware. rtd16xxb.dtsi describes newer Realtek
+ * firmware. The TS200 has firmware from 2022, so these ranges follow the
+ * factory device tree. Measured on the board: writes by Linux to
+ * 0x00c40000-0x01000000, 0x0fe00000-0x10000000 and 0x11000000-0x13c00000
+ * are lost and read back as zero. If Linux uses this RAM, random processes
+ * and caches become corrupt.
+ *
+ * Stock U-Boot reserves 0x10100000-0x11000000 and moves the ramdisk to just
+ * below 0x14000000. The kernel refuses a no-map node that touches reserved
+ * RAM, and then uses the full range. So the TEE range has two nodes: no-map
+ * where writes are lost, and a normal reservation for the top 6 MB, which
+ * holds the ramdisk. retain_initrd keeps Linux from using the ramdisk pages.
+ * The ramdisk must stay below 4 MB.
+ */
+&reserved_memory {
+	/*
+	 * The factory reservation ends at 0x01040000. Keep the range up to the
+	 * kernel reserved too. With an end at 0x01000000, init crashes.
+	 */
+	rogue_dma_quarantine@c40000 {
+		reg = <0x00c40000 0x005c0000>; /* 0x00c40000 .. 0x011fffff */
+		no-map;
+	};
+
+	/* Factory audio_heap and media_heap. The gap has other reservations. */
+	factory_heaps_lo@4400000 {
+		reg = <0x04400000 0x00400000>; /* 0x04400000 .. 0x047fffff */
+	};
+
+	factory_heaps_hi@4895000 {
+		reg = <0x04895000 0x03d6b000>; /* 0x04895000 .. 0x085fffff */
+	};
+
+	tee_secure@11000000 {
+		reg = <0x11000000 0x02c00000>; /* 0x11000000 .. 0x13bfffff */
+		no-map;
+	};
+
+	tee_shared@13c00000 {
+		reg = <0x13c00000 0x00600000>; /* 0x13c00000 .. 0x141fffff */
+	};
+};
+
+/*
+ * The board has no SD slot, no Wi-Fi and no PCIe slot. The PCIe reset is
+ * GPIO 6. On this board, GPIO 6 is the red LAN LED.
+ */
+&sd {
+	status = "disabled";
+};
+
+&sdio {
+	status = "disabled";
+};
+
+&pcie1 {
+	status = "disabled";
+};
+
+&pcie1_phy {
+	status = "disabled";
+};
+
+&pcie2 {
+	status = "disabled";
+};
+
+&pcie2_phy {
+	status = "disabled";
+};
+
+&rfkill {
+	status = "disabled";
+};
+
+/* The pins of this controller are GPIO 80 and 81, the drive power switches. */
+&sfc {
+	status = "disabled";
+};
+
+/* Power for both drive bays. */
+&gpio {
+	sata_pwr_hog {
+		gpio-hog;
+		gpios = <69 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "sata-pwr";
+	};
+};
+
+/* Both USB-A ports share one power switch. It is active low. */
+&usb_port0 {
+	realtek,power-gpio = <&gpio 48 GPIO_ACTIVE_LOW>;
+};
+
+&usb_port1 {
+	realtek,power-gpio = <&gpio 48 GPIO_ACTIVE_LOW>;
+};
+
+&sata_phy {
+	status = "okay";
+};
+
+&sata_phy0 {
+	status = "okay";
+};
+
+&sata_phy1 {
+	status = "okay";
+};
+
+&ahci_sata {
+	status = "okay";
+};
+
+&sata_port0 {
+	status = "okay";
+};
+
+&sata_port1 {
+	status = "okay";
+};
+
+/* The eMMC command queue engine is not stable on this board. */
+&emmc {
+	cqe = <0>;
+};
+
+/* The factory firmware controls the fan from user space. Use the kernel driver. */
+&pwm {
+	status = "okay";
+};
+
+&rtk_fan {
+	status = "okay";
+};
