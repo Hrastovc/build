@@ -29,12 +29,28 @@ The build does not make a bootloader. It stops if the image contains one.
 ## You need
 
 - A USB stick with 4 GB or more.
-- A USB serial adapter for the setup. After the setup, you do not need it.
+- A 3.3 V USB serial adapter for the setup. After the setup, you do not need it.
+- Three jumper wires.
 - A Linux computer with about 50 GB of free space and `sudo` or Docker.
 
-Serial port: 460800 baud, 8N1.
+## Serial connector
 
-> TODO: photo and pinout of the serial connector. Measure the voltage before you connect an adapter. Do not connect the power pin.
+The serial port is the white 4-pin connector near the `TS200` text on the board. The pin names are on the board.
+
+![Serial connector on the TS200 board](ORICO-TS200-serial.jpg)
+
+| Pin on the board | Connect to the adapter |
+|---|---|
+| `3.3V` | **Nothing** |
+| `TX` | `RX` |
+| `RX` | `TX` |
+| `GND` | `GND` |
+
+**Do not use the connector above it.** It looks the same, but it is a USB port with 5 V. Its pins are `GND`, `D1+`, `D1-` and `5V`.
+
+Turn the NAS off before you connect the wires. Set the adapter to 3.3 V, not 5 V.
+
+Settings: 460800 baud, 8N1. If you see no text, exchange the `TX` and `RX` wires.
 
 ## 1. Build the image
 
@@ -59,7 +75,7 @@ sudo dd if=output/images/NAME.img of=/dev/sdX bs=4M conv=fsync status=progress
 
 This step saves nothing.
 
-1. Connect the serial adapter. Open a terminal, for example `picocom -b 460800 /dev/ttyUSB0`.
+1. Turn the NAS off. Connect the [serial adapter](#serial-connector). Open a terminal, for example `picocom -b 460800 /dev/ttyUSB0`.
 2. Put the stick into the NAS. Turn the NAS on.
 3. Press **Esc** when you see `Hit Esc or Tab`. Do not press Tab. You get the prompt `Realtek>`.
 4. Run these commands:
