@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hrastovc <hrastovc@gmail.com>
+Date: Thu, 31 Dec 2026 12:00:00 +0100
+Subject: [PATCH] ata: ahci_rtk: keep the drive power GPIO after probe
+
+The driver releases the GPIO during probe. Then nothing holds the drive
+power on when the port reset starts. Suspend and resume also look up the
+wrong GPIO name.
+
+Keep the GPIO for the life of the device. Use it in suspend and resume.
+
+---
+ drivers/ata/ahci_rtk.c | 28 ++++++++++++----------------
+ 1 file changed, 12 insertions(+), 16 deletions(-)
+
+diff --git a/drivers/ata/ahci_rtk.c b/drivers/ata/ahci_rtk.c
+index 6a6517085..f12cf34a5 100644
+--- a/drivers/ata/ahci_rtk.c
++++ b/drivers/ata/ahci_rtk.c
+@@ -37,6 +37,7 @@ enum host_state {
+ 
+ struct rtk_ahci_port {
+ 	struct reset_control *rst;
++	struct gpio_desc *power; /* held for the life of the device */
+ };
+ 
+ struct rtk_ahci_priv {
+@@ -177,7 +178,10 @@ static int rtk_ahci_probe(struct platform_device *pdev)
+ 
+ 		powerio = devm_fwnode_gpiod_get(dev, of_fwnode_handle(child), "sata", GPIOD_OUT_HIGH, child->name);
+ 		if (!IS_ERR(powerio)) {
+-			gpiod_put(powerio);
++			/* Keep the descriptor. gpiod_put() on a devm gpio drops
++			 * the claim before COMRESET and double-frees at remove.
++			 */
++			port->power = powerio;
+ 		} else {
+ 			if (PTR_ERR(powerio) == -EPROBE_DEFER)
+ 				return -EPROBE_DEFER;
+@@ -223,9 +227,7 @@ static int rtk_ahci_suspend(struct device *dev)
+ 	struct ata_host *host = dev_get_drvdata(dev);
+ 	struct ahci_host_priv *hpriv = (host) ? host->private_data : NULL;
+ 	struct rtk_ahci_priv *priv = (hpriv) ? hpriv->plat_data : NULL;
+-	struct device_node *child;
+-	int rc;
+-	struct gpio_desc *powerio;
++	int rc, i;
+ 
+ 	if (!host || !hpriv || !priv)
+ 		return 0;
+@@ -239,11 +241,9 @@ static int rtk_ahci_suspend(struct device *dev)
+ 	if (rc)
+ 		return rc;
+ 
+-	for_each_available_child_of_node(dev->of_node, child) {
+-		powerio = devm_fwnode_gpiod_get(dev, of_fwnode_handle(child), "sata-gpios", GPIOD_OUT_LOW, child->name);
+-		if (!IS_ERR(powerio)) {
+-			gpiod_put(powerio);
+-		}
++	for (i = 0; i < hpriv->nports; i++) {
++		if (priv->ports[i] && priv->ports[i]->power)
++			gpiod_set_value_cansleep(priv->ports[i]->power, 0);
+ 	}
+ 
+ 	dev_info(dev, "Exit %s\n", __func__);
+@@ -262,9 +262,7 @@ static int rtk_ahci_resume(struct device *dev)
+ 	struct ata_host *host = dev_get_drvdata(dev);
+ 	struct ahci_host_priv *hpriv = (host) ? host->private_data : NULL;
+ 	struct rtk_ahci_priv *priv = (hpriv) ? hpriv->plat_data: NULL;
+-	struct device_node *child;
+ 	int rc, i;
+-	struct gpio_desc *powerio;
+ 
+ 	if (!host || !hpriv || !priv)
+ 		return 0;
+@@ -293,11 +291,9 @@ static int rtk_ahci_resume(struct device *dev)
+ 	pm_runtime_set_active(dev);
+ 	pm_runtime_enable(dev);
+ 
+-	for_each_available_child_of_node(dev->of_node, child) {
+-		powerio = devm_fwnode_gpiod_get(dev, of_fwnode_handle(child), "sata-gpios", GPIOD_OUT_HIGH, child->name);
+-		if (!IS_ERR(powerio)) {
+-			gpiod_put(powerio);
+-		}
++	for (i = 0; i < hpriv->nports; i++) {
++		if (priv->ports[i] && priv->ports[i]->power)
++			gpiod_set_value_cansleep(priv->ports[i]->power, 1);
+ 	}
+ 
+ 	priv->state = RESUME;
