@@ -1,0 +1,5 @@
+# The kernel packages on apt.armbian.com are built for the XpressReal T3.
+# They have no TS200 device tree. The TS200 does not boot with them.
+Package: linux-image-* linux-dtb-* linux-headers-* linux-libc-dev-* linux-u-boot-* armbian-bsp-*
+Pin: origin "apt.armbian.com"
+Pin-Priority: -1

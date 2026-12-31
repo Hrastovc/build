@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stock U-Boot loads the DTB from the top directory of the boot partition.
+# Kernel packages update only dtb/. Copy the DTB after each package change.
+set -e
+
+boot="${1:-/boot}"
+name=rtd1619b-orico-ts200.dtb
+from="${boot}/dtb/realtek/${name}"
+to="${boot}/${name}"
+
+# Keep the old DTB if a package has none for this board.
+[ -s "${from}" ] || exit 0
+cmp -s "${from}" "${to}" && exit 0
+
+cp "${from}" "${to}.new"
+sync
+mv -f "${to}.new" "${to}"
+sync
+echo "TS200: updated ${to}"

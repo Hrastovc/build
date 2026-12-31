@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+
+# Stock U-Boot copies the ramdisk to just below 0x14000000.
+# RAM below 0x13c00000 loses writes. The ramdisk must stay below 4 MB.
+# Write the small TS200 ramdisk. Ignore the normal ramdisk in $2.
+readonly max_size=4000000
+readonly target=/boot/uInitrd
+
+fail() {
+	echo "TS200: $*. ${target} is unchanged." >&2
+	exit 1
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
+root="${work}/root"
+
+busybox=$(command -v busybox) || fail "busybox-static is missing"
+busybox --list > "${work}/applets"
+mkdir -p "${root}"/{bin,dev,proc,sys,newroot}
+cp "${busybox}" "${root}/bin/busybox"
+for applet in sh mount mkdir mdev findfs switch_root sleep cat; do
+	grep -qx "${applet}" "${work}/applets" || fail "busybox has no ${applet}"
+	ln -s busybox "${root}/bin/${applet}"
+done
+install -m 755 /usr/lib/ts200/ramdisk-init "${root}/init"
+
+# A dynamic busybox cannot start in the ramdisk.
+chroot "${root}" /bin/busybox true || fail "busybox is not static"
+
+# Fixed times give the same file each time.
+export SOURCE_DATE_EPOCH=0
+find "${root}" -exec touch -h -d @0 {} +
+(cd "${root}" && find . | LC_ALL=C sort | cpio --quiet --reproducible -o -H newc -R 0:0) | gzip -9n > "${work}/ramdisk.gz"
+mkimage -A arm64 -O linux -T ramdisk -C gzip -n ts200 -d "${work}/ramdisk.gz" "${work}/uInitrd" > /dev/null
+
+[[ $(stat -c %s "${work}/uInitrd") -lt ${max_size} ]] || fail "The ramdisk is too large"
+if cmp -s "${work}/uInitrd" "${target}"; then exit 0; fi
+
+cp "${work}/uInitrd" "${target}.new" || fail "Cannot write to /boot"
+sync
+mv -f "${target}.new" "${target}"
+sync
+echo "TS200: wrote ${target}" >&2

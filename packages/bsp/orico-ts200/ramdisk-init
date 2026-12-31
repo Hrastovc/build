@@ -1,0 +1,35 @@
+#!/bin/sh
+# Find the root partition by label, mount it and start the system.
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+
+echo "TS200: waiting for LABEL=ROOT"
+i=0
+dev=""
+while [ "$i" -lt 90 ]; do
+	mdev -s 2> /dev/null
+	dev=$(findfs LABEL=ROOT 2> /dev/null)
+	[ -b "$dev" ] && break
+	i=$((i + 1))
+	sleep 1
+done
+
+if [ ! -b "$dev" ] || ! mount -t ext4 -o rw "$dev" /newroot; then
+	echo "TS200: cannot mount LABEL=ROOT"
+	exec sh
+fi
+echo "TS200: root is $dev"
+
+init=/sbin/init
+for arg in $(cat /proc/cmdline); do
+	case "$arg" in
+		init=*) init="${arg#init=}" ;;
+	esac
+done
+
+mount --move /proc /newroot/proc
+mount --move /sys /newroot/sys
+mount --move /dev /newroot/dev
+exec switch_root /newroot "$init"
